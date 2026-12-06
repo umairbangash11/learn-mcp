@@ -15,7 +15,7 @@ Checked on 2026-12-05.
 
 | Check | Passed? | What I read |
 | --- | --- | --- |
-| 1. Git and GitHub | In progress | Forked and cloned. Commit, tag and push I will do myself in GitHub Desktop after this file. |
+| 1. Git and GitHub | Yes | I committed, tagged `step-00-done` and pushed in GitHub Desktop myself. |
 | 2. The terminal | Yes | All four versions print. Env variable test done: a new window shows nothing because the variable only lives in the window where it was set. |
 | 3. Reading TypeScript | Yes | 2.5 fails the whole-number rule, so it returns `ok: false`; `await` waits for `fetch`'s answer; a 404 returns `ok: false` with "Stock service answered 404". |
 | 4. HTTP, JSON and APIs | Yes, on second try | Found `200 OK`, `application/json` and `default_branch` `main`. I first said 400 for a missing repo; the correct answer is 404. |
