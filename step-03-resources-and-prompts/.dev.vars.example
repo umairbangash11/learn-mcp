@@ -1,0 +1,2 @@
+# Local secrets for `wrangler dev`. Copy this file to .dev.vars (which git ignores).
+# Step 03 has no auth and needs no secrets yet, so this file is intentionally empty.

@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    // TypeScript only type-checks; Wrangler (esbuild) does the bundling.
+    "noEmit": true,
+    "strict": true,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    // Worker runtime types come from `wrangler types`, not @cloudflare/workers-types.
+    "types": ["./worker-configuration.d.ts", "node"]
+  },
+  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+}
