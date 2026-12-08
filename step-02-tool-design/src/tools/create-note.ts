@@ -1,0 +1,61 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { NOTE_KINDS, noteSchema, type NotesStore } from "../notes/store";
+import { isToolError, storageUnavailable, withStorage } from "./errors";
+
+// Each message says what a valid value looks like, so a rejected call can be fixed in one retry.
+const inputSchema = z.object({
+  account: z
+    .string({ error: "account is required: the customer's name, for example 'Karachi Foods'." })
+    .trim()
+    .min(1, "account can't be empty: give the customer's name, for example 'Karachi Foods'.")
+    .max(120, "account can be at most 120 characters: use the customer's name only.")
+    .describe("The customer account the note is about, for example 'Karachi Foods'."),
+  kind: z
+    .enum(NOTE_KINDS, { error: `kind must be one of: ${NOTE_KINDS.join(", ")}. Use 'other' if none fits.` })
+    .describe("The kind of contact: call, meeting, email or visit. Use 'other' if it's none of these."),
+  text: z
+    .string({ error: "text is required: the note itself, in the rep's words." })
+    .trim()
+    .min(1, "text can't be empty: write what happened, for example 'Wants a price list by Friday.'")
+    .max(2000, "text can be at most 2,000 characters: shorten it, or save it as two notes.")
+    .describe(
+      "The note itself, in the rep's words, for example 'Spoke to Ali, wants a price list by Friday.' Up to 2,000 characters.",
+    ),
+});
+
+/** Registers `create_note`: the only tool that adds data. */
+export function registerCreateNote(server: McpServer, store: NotesStore): void {
+  server.registerTool(
+    "create_note",
+    {
+      title: "Add an account note",
+      description:
+        "Save a new note about a contact with a customer account (a call, meeting, email or visit) and return it with its new ID. Use this when the user asks to log, record or note down something about a customer. It always adds a new note; it never changes an existing one.",
+      inputSchema,
+      outputSchema: noteSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        // Each call adds another note, so calling it twice is not the same as once.
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ account, kind, text }) => {
+      const note = await withStorage(
+        "create_note",
+        // Not idempotent: a save that timed out may still have happened, so check before retrying.
+        storageUnavailable("save the note", "It may or may not have been saved: check with list_notes before trying again, so it isn't saved twice."),
+        () => store.create({ account, kind, text }),
+      );
+      if (isToolError(note)) return note;
+
+      return {
+        // Include the ID, so the model can refer to the note it just made.
+        content: [{ type: "text", text: `Saved note ${note.id} for ${note.account} (${note.kind}).` }],
+        structuredContent: note,
+      };
+    },
+  );
+}
