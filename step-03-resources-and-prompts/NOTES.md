@@ -155,4 +155,6 @@ To fill in once the server is deployed: how Claude and ChatGPT show the `note://
 
 ## Reflection
 
-<!-- Write three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own. -->
+1. Tools are the AI's hands for doing work, resources are data I attach for the AI to read, and prompts are saved questions I pick from a menu.
+2. Both apps used my server: ChatGPT read the full note but added "Ali" from older chats, and Claude found the note from just its name, which I typed as a short prompt.
+3. Next time I will attach the note properly with the + button, check the AI's answer against the real note, and push to GitHub before switching computers.
