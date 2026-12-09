@@ -6,6 +6,13 @@
   // The day this step was created, in UTC. No nodejs_compat flag: Node.js
   // compatibility is on by default for compatibility dates from 2026-08-04.
   "compatibility_date": "2026-12-09",
+  // The MCP SDK imports Zod as `zod/v4` and Better Auth imports it as `zod`.
+  // Bundled side by side they become two separate copies of Zod, and schemas
+  // built by one break in the other ("ZodLazy is not a constructor" at
+  // startup). Pointing `zod/v4` at `zod` makes everything share one copy.
+  "alias": {
+    "zod/v4": "zod"
+  },
   "observability": {
     "enabled": true
   },

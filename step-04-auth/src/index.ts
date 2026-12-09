@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
+import { getAuth } from "./auth/instance";
+import { authPage } from "./auth/pages";
 import { NotesStore } from "./notes/store";
 import { registerSummarizeNotesPrompt } from "./prompts/summarize-notes";
 import { registerNoteResources } from "./resources/notes";
@@ -56,6 +58,22 @@ const handler = createMcpHandler(createServer, { route: "/mcp" });
 export default {
   // Wrangler needs an object with fetch(), not the handler as the default export.
   fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+
+    // Better Auth: its API (sign-in, OAuth authorize/token/register, JWKS) and
+    // the discovery documents clients read after a 401:
+    //   /.well-known/oauth-protected-resource      which auth server protects /mcp
+    //   /.well-known/oauth-authorization-server    that server's endpoints and features
+    if (pathname.startsWith("/api/auth/") || pathname.startsWith("/.well-known/")) {
+      return getAuth().handler(request);
+    }
+
+    // The sign-in, choose-company and consent pages.
+    const page = authPage(request);
+    if (page) return page;
+
+    // Everything else goes to the MCP handler, which serves /mcp.
+    // (Step 4's next prompt puts /mcp behind a token check.)
     return handler(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;
