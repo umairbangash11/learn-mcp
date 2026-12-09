@@ -10,8 +10,11 @@ const outputSchema = z.object({
   deleted: z.literal(true).describe("Always true: the note is gone."),
 });
 
-/** Registers `delete_note`: the one destructive tool, so hosts can ask the user first. */
-export function registerDeleteNote(server: McpServer, store: NotesStore): void {
+/**
+ * Registers `delete_note`: the one destructive tool, so hosts can ask the user
+ * first. `onNotesChanged` tells subscribed clients the resource list changed.
+ */
+export function registerDeleteNote(server: McpServer, store: NotesStore, onNotesChanged: () => void): void {
   server.registerTool(
     "delete_note",
     {
@@ -38,6 +41,8 @@ export function registerDeleteNote(server: McpServer, store: NotesStore): void {
       );
       if (isToolError(deleted)) return deleted;
       if (!deleted) return noteNotFound(id, ", so nothing was deleted");
+      // Only when a note was really removed: nothing changed otherwise.
+      onNotesChanged();
 
       return {
         content: [{ type: "text", text: `Deleted note ${id}.` }],

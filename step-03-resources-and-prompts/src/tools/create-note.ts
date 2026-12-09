@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { NOTE_KINDS, noteSchema, type NotesStore } from "../notes/store";
+import { noteUri } from "../resources/notes";
 import { isToolError, storageUnavailable, withStorage } from "./errors";
 
 // Each message says what a valid value looks like, so a rejected call can be fixed in one retry.
@@ -24,8 +25,11 @@ const inputSchema = z.object({
     ),
 });
 
-/** Registers `create_note`: the only tool that adds data. */
-export function registerCreateNote(server: McpServer, store: NotesStore): void {
+/**
+ * Registers `create_note`: the only tool that adds data. `onNotesChanged`
+ * tells subscribed clients that the list of note resources has changed.
+ */
+export function registerCreateNote(server: McpServer, store: NotesStore, onNotesChanged: () => void): void {
   server.registerTool(
     "create_note",
     {
@@ -50,10 +54,16 @@ export function registerCreateNote(server: McpServer, store: NotesStore): void {
         () => store.create({ account, kind, text }),
       );
       if (isToolError(note)) return note;
+      // Only after the save succeeded: a failed save changed nothing.
+      onNotesChanged();
 
       return {
-        // Include the ID, so the model can refer to the note it just made.
-        content: [{ type: "text", text: `Saved note ${note.id} for ${note.account} (${note.kind}).` }],
+        content: [
+          // Include the ID, so the model can refer to the note it just made.
+          { type: "text", text: `Saved note ${note.id} for ${note.account} (${note.kind}).` },
+          // And a link to the same note as a resource, so a client can show or attach it.
+          { type: "resource_link", uri: noteUri(note.id), name: note.id, mimeType: "text/markdown" },
+        ],
         structuredContent: note,
       };
     },
