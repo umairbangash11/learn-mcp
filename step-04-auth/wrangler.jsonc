@@ -17,5 +17,18 @@
       // The id `npx wrangler kv namespace create learn-mcp-step-04-notes` printed.
       "id": "927b4e78ddef4c06a642f4de007f839f"
     }
+  ],
+  // Better Auth's database: users, sessions, companies (organizations),
+  // members and OAuth clients and tokens. Auth data only, never business data.
+  // This step's own database, never another step's.
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      // The id `npx wrangler d1 create learn-mcp-step-04-auth` printed.
+      "database_id": "b4b69d2c-28ae-4143-9777-d85ef6ae2e35",
+      // Where `wrangler d1 migrations` reads the SQL that Better Auth's CLI generates.
+      "migrations_dir": "migrations"
+    }
   ]
 }
