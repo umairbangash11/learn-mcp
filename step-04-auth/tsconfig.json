@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    // TypeScript only type-checks; Wrangler (esbuild) does the bundling.
+    // TypeScript only type-checks; Cloudflare's Vite plugin does the bundling.
     "noEmit": true,
     "strict": true,
     "target": "ES2024",
@@ -9,9 +9,11 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    // cloudflare.config.ts imports ./src/index.ts by its real file name.
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    // Worker runtime types come from `wrangler types`, not @cloudflare/workers-types.
-    "types": ["./worker-configuration.d.ts", "node"]
+    // Worker runtime and binding types come from `cf workers types` (.cloudflare/types).
+    "types": ["node"]
   },
-  "include": ["src/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["src/**/*.ts", "cloudflare.config.ts", ".cloudflare/types"]
 }
