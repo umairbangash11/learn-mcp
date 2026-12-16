@@ -7,22 +7,24 @@ import { isToolError, storageUnavailable, withStorage } from "./errors";
 
 // Each message says what a valid value looks like, so a rejected call can be fixed in one retry.
 const inputSchema = z.object({
-  account: z
-    .string({ error: "account is required: the customer's name, for example 'Karachi Foods'." })
+  client: z
+    .string({ error: "client is required: the client's name, for example 'Nordlys Bakeri AS'." })
     .trim()
-    .min(1, "account can't be empty: give the customer's name, for example 'Karachi Foods'.")
-    .max(120, "account can be at most 120 characters: use the customer's name only.")
-    .describe("The customer account the note is about, for example 'Karachi Foods'."),
+    .min(1, "client can't be empty: give the client's name, for example 'Nordlys Bakeri AS'.")
+    .max(120, "client can be at most 120 characters: use the client's name only.")
+    .describe("The client of the accounting office the note is about, for example 'Nordlys Bakeri AS'."),
   kind: z
     .enum(NOTE_KINDS, { error: `kind must be one of: ${NOTE_KINDS.join(", ")}. Use 'other' if none fits.` })
-    .describe("The kind of contact: call, meeting, email or visit. Use 'other' if it's none of these."),
+    .describe(
+      "What the note is about: invoice, bank_receipt (a receipt or payment from the bank) or reconciliation (matching the books to the bank statement). Use 'other' if it's none of these.",
+    ),
   text: z
-    .string({ error: "text is required: the note itself, in the rep's words." })
+    .string({ error: "text is required: the note itself, in the user's words." })
     .trim()
-    .min(1, "text can't be empty: write what happened, for example 'Wants a price list by Friday.'")
+    .min(1, "text can't be empty: write what happened, for example 'Invoice 1042 is missing the VAT number.'")
     .max(2000, "text can be at most 2,000 characters: shorten it, or save it as two notes.")
     .describe(
-      "The note itself, in the rep's words, for example 'Spoke to Ali, wants a price list by Friday.' Up to 2,000 characters.",
+      "The note itself, in the user's words, for example 'Invoice 1042 is missing the VAT number.' Up to 2,000 characters.",
     ),
 });
 
@@ -39,9 +41,9 @@ export function registerCreateNote(
   server.registerTool(
     "create_note",
     {
-      title: "Add an account note",
+      title: "Add a client note",
       description:
-        "Save a new note about a contact with a customer account (a call, meeting, email or visit) and return it with its new ID. Use this when the user asks to log, record or note down something about a customer. It always adds a new note; it never changes an existing one.",
+        "Save a new private note about one of the accounting office's clients (an invoice, a bank receipt, a reconciliation or something else) and return it with its new ID. Use this when the user asks to log, record or note down something about a client. It always adds a new note; it never changes an existing one.",
       inputSchema,
       outputSchema: noteSchema,
       annotations: {
@@ -52,13 +54,13 @@ export function registerCreateNote(
         openWorldHint: false,
       },
     },
-    async ({ account, kind, text }) => {
+    async ({ client, kind, text }) => {
       const note = await withStorage(
         "create_note",
         caller,
         // Not idempotent: a save that timed out may still have happened, so check before retrying.
         storageUnavailable("save the note", "It may or may not have been saved: check with list_notes before trying again, so it isn't saved twice."),
-        () => store.create({ account, kind, text }),
+        () => store.create({ client, kind, text }),
       );
       if (isToolError(note)) return note;
       // Only after the save succeeded: a failed save changed nothing.
@@ -67,7 +69,7 @@ export function registerCreateNote(
       return {
         content: [
           // Include the ID, so the model can refer to the note it just made.
-          { type: "text", text: `Saved note ${note.id} for ${note.account} (${note.kind}).` },
+          { type: "text", text: `Saved note ${note.id} for ${note.client} (${note.kind}).` },
           // And a link to the same note as a resource, so a client can show or attach it.
           { type: "resource_link", uri: noteUri(note.id), name: note.id, mimeType: "text/markdown" },
         ],

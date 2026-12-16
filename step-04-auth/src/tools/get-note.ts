@@ -11,9 +11,9 @@ export function registerGetNote(server: McpServer, store: NotesStore, caller: Ca
   server.registerTool(
     "get_note",
     {
-      title: "Read an account note",
+      title: "Read a client note",
       description:
-        "Read one account note in full: its customer account, kind of contact, date and complete text. Use this when you have a note's ID and need everything it says. If you don't have the ID, use list_notes to find it.",
+        "Read one of the user's own client notes in full: its client, kind, date and complete text. Use this when you have a note's ID and need everything it says. If you don't have the ID, use list_notes to find it.",
       inputSchema,
       outputSchema: noteSchema,
       annotations: {
@@ -33,7 +33,7 @@ export function registerGetNote(server: McpServer, store: NotesStore, caller: Ca
         content: [
           {
             type: "text",
-            text: `Note ${note.id}: ${note.account} (${note.kind}, ${note.createdAt})\n${note.text}`,
+            text: `Note ${note.id}: ${note.client} (${note.kind}, ${note.createdAt})\n${note.text}`,
           },
         ],
         structuredContent: note,

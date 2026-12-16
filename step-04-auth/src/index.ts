@@ -4,6 +4,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { getAuth } from "./auth";
 import { type Caller, callerFrom } from "./auth/caller";
 import { protectMcp } from "./auth/protect-mcp";
+import { contextOf, listStaff } from "./auth/offices";
 import { NotesStore } from "./notes/store";
 import { findPage, servePage } from "./pages";
 import { registerSummarizeNotesPrompt } from "./prompts/summarize-notes";
@@ -11,13 +12,15 @@ import { registerNoteResources } from "./resources/notes";
 import { registerCreateNote } from "./tools/create-note";
 import { registerDeleteNote } from "./tools/delete-note";
 import { registerGetNote } from "./tools/get-note";
+import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListNotes } from "./tools/list-notes";
 
 /**
  * Tells clients with an open `subscriptions/listen` stream that the list of
  * note resources changed, so they can call resources/list again. It goes
  * through the handler's `notify` controls, which reach only the streams this
- * copy of the Worker holds open (see NOTES.md).
+ * copy of the Worker holds open (see NOTES.md). The message says only that a
+ * list changed, never whose or what: each client then lists its own notes.
  */
 function notesChanged(): void {
   handler.notify.resourcesChanged();
@@ -35,13 +38,16 @@ function notesChanged(): void {
 function createServer(caller: Caller): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-04", version: "1.0.0" });
   // The factory isn't handed `env`, so read the bindings from `cloudflare:workers`.
-  const store = new NotesStore(env.NOTES);
+  const store = new NotesStore(env.NOTES, caller);
 
   // Tools: the model decides when to call them.
   registerListNotes(server, store, caller);
   registerGetNote(server, store, caller);
   registerCreateNote(server, store, caller, notesChanged);
   registerDeleteNote(server, store, caller, notesChanged);
+  registerListCompanyMembers(server, caller, async (limit, offset) =>
+    listStaff(await contextOf(getAuth()), caller.orgId, limit, offset),
+  );
 
   // Resources: the app or the user decides what to attach.
   registerNoteResources(server, store);

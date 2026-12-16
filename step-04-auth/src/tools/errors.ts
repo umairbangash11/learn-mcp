@@ -22,12 +22,20 @@ export function toolError(message: string): ToolErrorResult {
 
 export function noteNotFound(id: string, consequence = ""): ToolErrorResult {
   return toolError(
-    `There is no note with ID ${id}${consequence}. It may have been deleted, or the ID may be mistyped. Use list_notes to see the IDs of the notes that exist.`,
+    `There is no note with ID ${id}${consequence}. It may have been deleted, or the ID may be mistyped. Use list_notes to see the IDs of the user's own notes.`,
   );
 }
 
 /**
- * Runs one KV operation. If KV fails (an outage, or the free plan's daily
+ * The user isn't allowed to do this. Like HTTP 403, but as a tool error: the
+ * token is fine, and the model should explain rather than sign in again.
+ */
+export function forbidden(reason: string): ToolErrorResult {
+  return toolError(`403 Forbidden: ${reason}.`);
+}
+
+/**
+ * Runs one storage operation. If it fails (an outage, or the free plan's daily
  * write limit), it logs the real error and whose call it was for you, and returns
  * `failure` for the model, which can't fix storage but can tell the user or retry.
  */
@@ -41,7 +49,7 @@ export async function withStorage<T>(
     return await run();
   } catch (error) {
     // The log is for you (Workers Logs); the model only needs to know what to do.
-    console.error(`${tool}: notes storage failed`, { orgId, userId }, error);
+    console.error(`${tool}: storage failed`, { orgId, userId }, error);
     return toolError(failure);
   }
 }

@@ -9,7 +9,7 @@ export function noteUri(id: string): string {
 }
 
 /**
- * Publishes every note as a resource at `note://{id}`. A resource is data the
+ * Publishes each of the caller's own notes as a resource at `note://{id}`. A resource is data the
  * app or user chooses to attach to the chat (the model doesn't pick it, as it
  * picks a tool), so its title and description are written for a person
  * scanning a list.
@@ -23,7 +23,7 @@ export function registerNoteResources(server: McpServer, store: NotesStore): voi
         resources: notes.map((note) => ({
           uri: noteUri(note.id),
           name: note.id,
-          title: `${note.account}: ${note.kind}, ${note.createdAt.slice(0, 10)}`,
+          title: `${note.client}: ${note.kind}, ${note.createdAt.slice(0, 10)}`,
           description: note.preview,
           mimeType: "text/markdown",
         })),
@@ -35,11 +35,11 @@ export function registerNoteResources(server: McpServer, store: NotesStore): voi
     "note",
     template,
     {
-      title: "Account note",
-      description: "One sales rep's note about a customer account: the account, kind of contact, date and full text.",
+      title: "Client note",
+      description: "One of your own notes about a client: the client, kind, date and full text.",
       mimeType: "text/markdown",
-      // Notes change whenever someone adds or deletes one, and step 4 makes
-      // them per user, so no cache may keep or share a copy.
+      // Notes are private to one user and change whenever they add or delete
+      // one, so no cache may keep or share a copy.
       cacheHint: { ttlMs: 0, cacheScope: "private" },
     },
     // resources/read: the note's full text.
@@ -58,7 +58,7 @@ export function registerNoteResources(server: McpServer, store: NotesStore): voi
           {
             uri: uri.href,
             mimeType: "text/markdown",
-            text: `# ${note.account}\n\n${note.kind}, ${note.createdAt}\n\n${note.text}`,
+            text: `# ${note.client}\n\n${note.kind}, ${note.createdAt}\n\n${note.text}`,
           },
         ],
       };

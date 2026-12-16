@@ -65,20 +65,24 @@ export async function send(method: string, params: Record<string, unknown> = {},
 }
 
 /** Sends one request and returns its JSON-RPC reply. */
-export async function rpc<R = unknown>(method: string, params: Record<string, unknown> = {}): Promise<JsonRpcReply<R>> {
-  const response = await send(method, params);
+export async function rpc<R = unknown>(
+  method: string,
+  params: Record<string, unknown> = {},
+  token?: string,
+): Promise<JsonRpcReply<R>> {
+  const response = await send(method, params, token);
   expect(response.status).toBe(200);
   return readReply<R>(response);
 }
 
 /** Calls one tool, the way a real client would over HTTP. */
-export function callTool(name: string, args: Record<string, unknown>): Promise<JsonRpcReply<ToolResult>> {
-  return rpc<ToolResult>("tools/call", { name, arguments: args });
+export function callTool(name: string, args: Record<string, unknown>, token?: string): Promise<JsonRpcReply<ToolResult>> {
+  return rpc<ToolResult>("tools/call", { name, arguments: args }, token);
 }
 
 /** Calls a tool and returns its result, failing the test on a protocol error. */
-export async function callToolOk(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-  const reply = await callTool(name, args);
+export async function callToolOk(name: string, args: Record<string, unknown>, token?: string): Promise<ToolResult> {
+  const reply = await callTool(name, args, token);
   expect(reply.error).toBeUndefined();
   if (!reply.result) throw new Error(`No result from ${name}`);
   return reply.result;

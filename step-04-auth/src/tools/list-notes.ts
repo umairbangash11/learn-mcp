@@ -33,9 +33,9 @@ export function registerListNotes(server: McpServer, store: NotesStore, caller: 
   server.registerTool(
     "list_notes",
     {
-      title: "List account notes",
+      title: "List client notes",
       description:
-        "List the sales reps' account notes, newest first, with each note's ID, customer account, kind of contact, date and an 80-character preview. Use this to see recent notes or to find a note's ID. It does not return a note's full text: use get_note with the ID for that.",
+        "List the user's own client notes, newest first, with each note's ID, client, kind, date and an 80-character preview. Use this to see recent notes or to find a note's ID. It does not return a note's full text: use get_note with the ID for that.",
       inputSchema,
       outputSchema,
       annotations: {
@@ -55,7 +55,7 @@ export function registerListNotes(server: McpServer, store: NotesStore, caller: 
       if (isToolError(page)) return page;
 
       const lines = page.notes.map(
-        (n) => `- ${n.id}: ${n.account} (${n.kind}, ${n.createdAt.slice(0, 10)}): ${n.preview}`,
+        (n) => `- ${n.id}: ${n.client} (${n.kind}, ${n.createdAt.slice(0, 10)}): ${n.preview}`,
       );
       let summary: string;
       if (page.notes.length > 0) summary = `${page.notes.length} note(s), newest first:\n${lines.join("\n")}`;

@@ -34,12 +34,12 @@ function captureTool(register: (server: McpServer) => void): ToolCallback {
 
 describe("list-changed notifications", () => {
   it("are sent after a note is created, and after it is deleted", async () => {
-    const store = new NotesStore(env.NOTES);
+    const store = new NotesStore(env.NOTES, CALLER);
     const notesChanged = vi.fn();
     const createNote = captureTool((server) => registerCreateNote(server, store, CALLER, notesChanged));
     const deleteNote = captureTool((server) => registerDeleteNote(server, store, CALLER, notesChanged));
 
-    const created = await createNote({ account: "Sialkot Sports", kind: "call", text: "Asked for a catalogue." }, undefined as never);
+    const created = await createNote({ client: "Nordlys Bakeri AS", kind: "invoice", text: "Invoice 1042 is paid." }, undefined as never);
     expect(created.isError).toBeFalsy();
     expect(notesChanged).toHaveBeenCalledTimes(1);
 
@@ -50,7 +50,7 @@ describe("list-changed notifications", () => {
 
   it("are not sent when nothing changed", async () => {
     const notesChanged = vi.fn();
-    const deleteNote = captureTool((server) => registerDeleteNote(server, new NotesStore(env.NOTES), CALLER, notesChanged));
+    const deleteNote = captureTool((server) => registerDeleteNote(server, new NotesStore(env.NOTES, CALLER), CALLER, notesChanged));
 
     const result = await deleteNote({ id: "note_0000000000000_00000000" }, undefined as never);
     expect(result.isError).toBe(true);

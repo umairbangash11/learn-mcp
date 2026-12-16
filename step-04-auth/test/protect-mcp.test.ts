@@ -9,7 +9,7 @@ import { ORG_CLAIM } from "../src/auth/create-auth";
 import { protectMcp } from "../src/auth/protect-mcp";
 import { Browser, ORIGIN } from "./browser";
 import { mcpRequest, readReply, send, type ToolResult } from "./mcp";
-import { claimsOf, connectAs } from "./oauth";
+import { claimsOf, connectAs, signedLike } from "./oauth";
 
 let token: string;
 let claims: Record<string, unknown>;
@@ -19,11 +19,7 @@ beforeAll(async () => {
   claims = claimsOf(token);
 });
 
-/** A token signed with the server's real key, with some claims changed. Undefined removes one. */
-async function signed(changes: Record<string, unknown>): Promise<string> {
-  const payload = { ...claims, ...changes };
-  return (await getAuth().api.signJWT({ body: { payload } })).token;
-}
+const signed = (changes: Record<string, unknown>) => signedLike(token, changes);
 
 describe("a request without a good token", () => {
   it("gets a 401 that leads to the sign-in server", async () => {

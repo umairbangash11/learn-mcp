@@ -24,9 +24,9 @@ export function registerDeleteNote(
   server.registerTool(
     "delete_note",
     {
-      title: "Delete an account note",
+      title: "Delete a client note",
       description:
-        "Permanently delete one account note by its ID. It can't be undone. Use this only when the user asks to delete or remove a specific note; use list_notes first if you need to find its ID.",
+        "Permanently delete one of the user's own client notes by its ID. It can't be undone. Use this only when the user asks to delete or remove a specific note; use list_notes first if you need to find its ID.",
       inputSchema,
       outputSchema,
       annotations: {

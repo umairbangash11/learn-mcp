@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { getAuth } from "../src/auth";
 import { Browser, locationOf, ORIGIN } from "./browser";
 
 export const CALLBACK = "http://127.0.0.1:4321/callback";
@@ -71,4 +72,10 @@ export async function connectAs(name: string, email: string): Promise<string> {
 
 export function claimsOf(jwt: string): Record<string, unknown> {
   return JSON.parse(atob((jwt.split(".")[1] ?? "").replaceAll("-", "+").replaceAll("_", "/")));
+}
+
+/** Copies a token with some claims changed, signed with the server's real key. Undefined removes a claim. */
+export async function signedLike(token: string, changes: Record<string, unknown>): Promise<string> {
+  const payload = { ...claimsOf(token), ...changes };
+  return (await getAuth().api.signJWT({ body: { payload } })).token;
 }

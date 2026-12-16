@@ -11,35 +11,35 @@ interface PromptResult {
 }
 
 describe("the summarize_notes prompt", () => {
-  it("is listed with one optional 'account' argument", async () => {
+  it("is listed with one optional 'client' argument", async () => {
     const reply = await rpc<PromptList>("prompts/list");
     const prompt = reply.result?.prompts.find((p) => p.name === "summarize_notes");
-    expect(prompt?.title).toBe("Summarize my account notes");
-    expect(prompt?.arguments).toEqual([expect.objectContaining({ name: "account", required: false })]);
+    expect(prompt?.title).toBe("Summarize my client notes");
+    expect(prompt?.arguments).toEqual([expect.objectContaining({ name: "client", required: false })]);
   });
 
-  it("asks for every account, using the notes tools and resources, when no account is given", async () => {
+  it("asks for every client, using the notes tools and resources, when no client is given", async () => {
     const reply = await rpc<PromptResult>("prompts/get", { name: "summarize_notes", arguments: {} });
     expect(reply.error).toBeUndefined();
     const text = reply.result?.messages[0]?.content.text ?? "";
     expect(reply.result?.messages[0]?.role).toBe("user");
-    expect(text).toContain("every customer account");
+    expect(text).toContain("every client");
     for (const word of ["list_notes", "get_note", "note://", "nextCursor"]) expect(text).toContain(word);
   });
 
-  it("narrows to one account when 'account' is given", async () => {
+  it("narrows to one client when 'client' is given", async () => {
     const reply = await rpc<PromptResult>("prompts/get", {
       name: "summarize_notes",
-      arguments: { account: "  Karachi Foods  " },
+      arguments: { client: "  Nordlys Bakeri AS  " },
     });
-    expect(reply.result?.description).toBe("Summary of the notes about Karachi Foods");
-    expect(reply.result?.messages[0]?.content.text).toContain('"Karachi Foods"');
+    expect(reply.result?.description).toBe("Summary of the notes about Nordlys Bakeri AS");
+    expect(reply.result?.messages[0]?.content.text).toContain('"Nordlys Bakeri AS"');
   });
 
-  it("rejects an account that is too long", async () => {
+  it("rejects a client that is too long", async () => {
     const reply = await rpc<PromptResult>("prompts/get", {
       name: "summarize_notes",
-      arguments: { account: "x".repeat(121) },
+      arguments: { client: "x".repeat(121) },
     });
     expect(reply.result).toBeUndefined();
     expect(reply.error?.message).toContain("at most 120 characters");

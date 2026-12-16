@@ -13,8 +13,8 @@ interface ReadResult {
   contents: { uri: string; mimeType?: string; text?: string }[];
 }
 
-async function createNote(account: string, text: string): Promise<string> {
-  const created = await callToolOk("create_note", { account, kind: "meeting", text });
+async function createNote(client: string, text: string): Promise<string> {
+  const created = await callToolOk("create_note", { client, kind: "invoice", text });
   return created.structuredContent?.id as string;
 }
 
@@ -25,37 +25,37 @@ describe("notes as resources", () => {
   });
 
   it("lists each note as a resource, with a title a person can scan", async () => {
-    const id = await createNote("Karachi Foods", "Met Ali about the Friday price list.");
+    const id = await createNote("Nordlys Bakeri AS", "Invoice 1042 is missing the VAT number.");
     const reply = await rpc<{ resources: ListedResource[] }>("resources/list");
     expect(reply.result?.resources).toContainEqual(
       expect.objectContaining({
         uri: `note://${id}`,
         name: id,
-        title: expect.stringContaining("Karachi Foods: meeting"),
-        description: "Met Ali about the Friday price list.",
+        title: expect.stringContaining("Nordlys Bakeri AS: invoice"),
+        description: "Invoice 1042 is missing the VAT number.",
         mimeType: "text/markdown",
       }),
     );
   });
 
   it("returns the note's full text from resources/read", async () => {
-    const id = await createNote("Lahore Traders", "Cooking oil is running low; they want a reorder quote next week.");
+    const id = await createNote("Fjellvann Transport AS", "Two payments in November have no receipt; ask them next week.");
     const reply = await rpc<ReadResult>("resources/read", { uri: `note://${id}` });
     expect(reply.error).toBeUndefined();
     const [content] = reply.result?.contents ?? [];
     expect(content?.uri).toBe(`note://${id}`);
-    expect(content?.text).toContain("# Lahore Traders");
-    expect(content?.text).toContain("Cooking oil is running low");
+    expect(content?.text).toContain("# Fjellvann Transport AS");
+    expect(content?.text).toContain("Two payments in November have no receipt");
   });
 
   it("links create_note's result to the new note's resource", async () => {
-    const created = await callToolOk("create_note", { account: "Multan Mart", kind: "visit", text: "Visited the shop." });
+    const created = await callToolOk("create_note", { client: "Solsikke Blomster AS", kind: "reconciliation", text: "November matches the bank." });
     const id = created.structuredContent?.id as string;
     expect(created.content).toContainEqual(expect.objectContaining({ type: "resource_link", uri: `note://${id}` }));
   });
 
   it("answers resource-not-found for a deleted note or a made-up URI", async () => {
-    const id = await createNote("Quetta Wholesale", "Short-lived note.");
+    const id = await createNote("Solsikke Blomster AS", "Short-lived note.");
     await callToolOk("delete_note", { id });
     for (const uri of [`note://${id}`, "note://not-a-note"]) {
       const reply = await rpc("resources/read", { uri });
