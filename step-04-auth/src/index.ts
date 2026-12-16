@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
+import { getAuth } from "./auth";
 import { NotesStore } from "./notes/store";
+import { findPage, servePage } from "./pages";
 import { registerSummarizeNotesPrompt } from "./prompts/summarize-notes";
 import { registerNoteResources } from "./resources/notes";
 import { registerCreateNote } from "./tools/create-note";
@@ -53,9 +55,35 @@ function createServer(): McpServer {
  */
 const handler = createMcpHandler(createServer, { route: "/mcp" });
 
+/**
+ * The only Better Auth addresses open to the internet: what an AI app needs to
+ * discover this server, register and get tokens. Better Auth has many more,
+ * including one that lists an office's staff to any member. Our pages call
+ * those on the server, so they stay closed here.
+ */
+const PUBLIC_AUTH_PATHS: ReadonlySet<string> = new Set([
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/mcp",
+  "/.well-known/oauth-authorization-server/api/auth",
+  "/api/auth/.well-known/oauth-authorization-server",
+  "/api/auth/jwks",
+  "/api/auth/error",
+  "/api/auth/oauth2/authorize",
+  "/api/auth/oauth2/token",
+  "/api/auth/oauth2/register",
+  "/api/auth/oauth2/revoke",
+  "/api/auth/oauth2/introspect",
+]);
+
 export default {
-  // Wrangler needs an object with fetch(), not the handler as the default export.
-  fetch(request, env, ctx) {
-    return handler(request, env, ctx);
+  // Cloudflare needs an object with fetch(), not the handler as the default export.
+  async fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+    // Not protected yet: the next prompt makes /mcp require a token.
+    if (pathname === "/mcp") return handler(request, env, ctx);
+    if (PUBLIC_AUTH_PATHS.has(pathname)) return getAuth().handler(request);
+    const page = findPage(pathname);
+    if (page) return servePage(page, getAuth(), request);
+    return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

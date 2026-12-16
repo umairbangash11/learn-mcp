@@ -1,2 +1,10 @@
-# Local secrets for `cf dev`. Copy this file to .dev.vars (which git ignores).
-# Step 04 adds its Better Auth secrets here later in the step; for now it needs none.
+# Local secrets for `cf dev`. Copy this file to .dev.vars (which git ignores)
+# and replace the placeholder. The deployed Worker gets its own values from
+# `cf workers secrets update <NAME>`: never reuse the local secret there.
+
+# Signs cookies and encrypts the token signing key. At least 32 random characters:
+# node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+BETTER_AUTH_SECRET=replace-with-32-or-more-random-characters
+
+# This server's own address, with no path. Tokens are made for <address>/mcp.
+BETTER_AUTH_URL=http://localhost:5173

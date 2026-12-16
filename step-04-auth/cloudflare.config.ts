@@ -30,6 +30,10 @@ export default defineConfig({
 			DB: bindings.d1({
 				id: "bb2f499f-0162-43d4-a0ce-5ed23a09afb4",
 			}),
+			// Set with `cf workers secrets update <NAME>` when deployed, and in
+			// .dev.vars (which git ignores) for `cf dev`. Never written here.
+			BETTER_AUTH_SECRET: bindings.secret(),
+			BETTER_AUTH_URL: bindings.secret(),
 		},
 	},
 });
