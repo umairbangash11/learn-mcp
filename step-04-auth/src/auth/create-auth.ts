@@ -9,8 +9,11 @@ import { contextOf, createPersonalOffice, isMember, listMemberships } from "./of
 /** The token claim that carries the office the user chose when they connected. */
 export const ORG_CLAIM = "urn:learn-mcp:org_id";
 
+/** The permission a token needs before /mcp accepts it. */
+export const MCP_SCOPE = "mcp:tools";
+
 /** What a client asks for: use the MCP tools, and stay signed in (a refresh token). */
-export const SCOPES = ["mcp:tools", "offline_access"];
+export const SCOPES = [MCP_SCOPE, "offline_access"];
 
 export interface AuthConfig {
   /** D1 in the Worker; an empty SQLite database when the CLI generates the schema. */

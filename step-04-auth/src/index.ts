@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { getAuth } from "./auth";
+import { type Caller, callerFrom } from "./auth/caller";
+import { protectMcp } from "./auth/protect-mcp";
 import { NotesStore } from "./notes/store";
 import { findPage, servePage } from "./pages";
 import { registerSummarizeNotesPrompt } from "./prompts/summarize-notes";
@@ -26,17 +28,20 @@ function notesChanged(): void {
  * and registers all three primitives on it, so no request can ever see another
  * request's server, arguments or results. The notes themselves live in Workers
  * KV (the NOTES binding), never in this Worker's memory.
+ *
+ * `caller` is fixed here, before any tool runs, so a tool can use it but
+ * nothing in a tool call can change it.
  */
-function createServer(): McpServer {
+function createServer(caller: Caller): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-04", version: "1.0.0" });
   // The factory isn't handed `env`, so read the bindings from `cloudflare:workers`.
   const store = new NotesStore(env.NOTES);
 
   // Tools: the model decides when to call them.
-  registerListNotes(server, store);
-  registerGetNote(server, store);
-  registerCreateNote(server, store, notesChanged);
-  registerDeleteNote(server, store, notesChanged);
+  registerListNotes(server, store, caller);
+  registerGetNote(server, store, caller);
+  registerCreateNote(server, store, caller, notesChanged);
+  registerDeleteNote(server, store, caller, notesChanged);
 
   // Resources: the app or the user decides what to attach.
   registerNoteResources(server, store);
@@ -53,7 +58,7 @@ function createServer(): McpServer {
  * request data, so it is safe to share across requests. Cloudflare recommends
  * module scope for it.
  */
-const handler = createMcpHandler(createServer, { route: "/mcp" });
+const handler = createMcpHandler(({ authInfo }) => createServer(callerFrom(authInfo)), { route: "/mcp" });
 
 /**
  * The only Better Auth addresses open to the internet: what an AI app needs to
@@ -77,10 +82,9 @@ const PUBLIC_AUTH_PATHS: ReadonlySet<string> = new Set([
 
 export default {
   // Cloudflare needs an object with fetch(), not the handler as the default export.
-  async fetch(request, env, ctx) {
+  async fetch(request) {
     const { pathname } = new URL(request.url);
-    // Not protected yet: the next prompt makes /mcp require a token.
-    if (pathname === "/mcp") return handler(request, env, ctx);
+    if (pathname === "/mcp") return protectMcp(getAuth(), request, handler);
     if (PUBLIC_AUTH_PATHS.has(pathname)) return getAuth().handler(request);
     const page = findPage(pathname);
     if (page) return servePage(page, getAuth(), request);

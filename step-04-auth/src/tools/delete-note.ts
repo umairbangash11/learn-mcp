@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Caller } from "../auth/caller";
 import { noteIdSchema, type NotesStore } from "../notes/store";
 import { isToolError, noteNotFound, storageUnavailable, withStorage } from "./errors";
 
@@ -14,7 +15,12 @@ const outputSchema = z.object({
  * Registers `delete_note`: the one destructive tool, so hosts can ask the user
  * first. `onNotesChanged` tells subscribed clients the resource list changed.
  */
-export function registerDeleteNote(server: McpServer, store: NotesStore, onNotesChanged: () => void): void {
+export function registerDeleteNote(
+  server: McpServer,
+  store: NotesStore,
+  caller: Caller,
+  onNotesChanged: () => void,
+): void {
   server.registerTool(
     "delete_note",
     {
@@ -35,6 +41,7 @@ export function registerDeleteNote(server: McpServer, store: NotesStore, onNotes
     async ({ id }) => {
       const deleted = await withStorage(
         "delete_note",
+        caller,
         // Deleting is idempotent, so a retry is always safe.
         storageUnavailable("delete the note", "It may or may not be deleted. Calling delete_note again with the same ID is safe."),
         () => store.delete(id),

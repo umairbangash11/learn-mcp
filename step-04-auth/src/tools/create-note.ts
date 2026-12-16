@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Caller } from "../auth/caller";
 import { NOTE_KINDS, noteSchema, type NotesStore } from "../notes/store";
 import { noteUri } from "../resources/notes";
 import { isToolError, storageUnavailable, withStorage } from "./errors";
@@ -29,7 +30,12 @@ const inputSchema = z.object({
  * Registers `create_note`: the only tool that adds data. `onNotesChanged`
  * tells subscribed clients that the list of note resources has changed.
  */
-export function registerCreateNote(server: McpServer, store: NotesStore, onNotesChanged: () => void): void {
+export function registerCreateNote(
+  server: McpServer,
+  store: NotesStore,
+  caller: Caller,
+  onNotesChanged: () => void,
+): void {
   server.registerTool(
     "create_note",
     {
@@ -49,6 +55,7 @@ export function registerCreateNote(server: McpServer, store: NotesStore, onNotes
     async ({ account, kind, text }) => {
       const note = await withStorage(
         "create_note",
+        caller,
         // Not idempotent: a save that timed out may still have happened, so check before retrying.
         storageUnavailable("save the note", "It may or may not have been saved: check with list_notes before trying again, so it isn't saved twice."),
         () => store.create({ account, kind, text }),

@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
+import { connectAs } from "./oauth";
 
 // The 2026-07-28 spec has no handshake: every request carries its own
 // protocol version and client capabilities in `_meta`, and the method (and,
@@ -28,8 +29,16 @@ export interface JsonRpcReply<R = unknown> {
 
 let nextId = 1;
 
-/** Sends one request to the Worker in this process; returns the raw Response. */
-export function send(method: string, params: Record<string, unknown> = {}): Promise<Response> {
+let defaultToken: Promise<string> | undefined;
+
+/** A real access token for one test bookkeeper, fetched once per test file. */
+function testToken(): Promise<string> {
+  defaultToken ??= connectAs("Test Bookkeeper", "bookkeeper@example.com");
+  return defaultToken;
+}
+
+/** Builds one MCP request. `token` null leaves the Authorization header out. */
+export function mcpRequest(method: string, params: Record<string, unknown>, token: string | null): Request {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
@@ -41,19 +50,25 @@ export function send(method: string, params: Record<string, unknown> = {}): Prom
   };
   const name = params.name ?? params.uri;
   if (typeof name === "string") headers["Mcp-Name"] = name;
+  if (token !== null) headers.Authorization = `Bearer ${token}`;
 
-  return exports.default.fetch("http://localhost/mcp", {
+  return new Request("http://localhost/mcp", {
     method: "POST",
     headers,
     body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params: { _meta: META, ...params } }),
   });
 }
 
+/** Sends one request to the Worker in this process; returns the raw Response. */
+export async function send(method: string, params: Record<string, unknown> = {}, token?: string | null): Promise<Response> {
+  return exports.default.fetch(mcpRequest(method, params, token === undefined ? await testToken() : token));
+}
+
 /** Sends one request and returns its JSON-RPC reply. */
 export async function rpc<R = unknown>(method: string, params: Record<string, unknown> = {}): Promise<JsonRpcReply<R>> {
   const response = await send(method, params);
   expect(response.status).toBe(200);
-  return (await parseJsonRpc(response)) as JsonRpcReply<R>;
+  return readReply<R>(response);
 }
 
 /** Calls one tool, the way a real client would over HTTP. */
@@ -70,7 +85,7 @@ export async function callToolOk(name: string, args: Record<string, unknown>): P
 }
 
 /** Reads a JSON-RPC message from either a JSON body or a one-event SSE stream. */
-async function parseJsonRpc(response: Response): Promise<unknown> {
+export async function readReply<R>(response: Response): Promise<JsonRpcReply<R>> {
   const text = await response.text();
   if (!response.headers.get("content-type")?.includes("text/event-stream")) {
     return JSON.parse(text);

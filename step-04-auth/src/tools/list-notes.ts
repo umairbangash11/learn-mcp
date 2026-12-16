@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Caller } from "../auth/caller";
 import { noteSummarySchema, type NotesStore } from "../notes/store";
 import { isToolError, storageUnavailable, withStorage } from "./errors";
 
@@ -28,7 +29,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `list_notes`: the way to find note IDs. */
-export function registerListNotes(server: McpServer, store: NotesStore): void {
+export function registerListNotes(server: McpServer, store: NotesStore, caller: Caller): void {
   server.registerTool(
     "list_notes",
     {
@@ -50,7 +51,7 @@ export function registerListNotes(server: McpServer, store: NotesStore): void {
       const failure = cursor
         ? "That cursor wasn't accepted; it may be mistyped or from an old list. Call list_notes without cursor to start again from the newest note."
         : storageUnavailable("list the notes");
-      const page = await withStorage("list_notes", failure, () => store.list(limit, cursor));
+      const page = await withStorage("list_notes", caller, failure, () => store.list(limit, cursor));
       if (isToolError(page)) return page;
 
       const lines = page.notes.map(

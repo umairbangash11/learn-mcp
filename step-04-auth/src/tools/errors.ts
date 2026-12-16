@@ -1,3 +1,5 @@
+import type { Caller } from "../auth/caller";
+
 /**
  * Tool errors the model can act on. A tool never throws: it returns
  * `isError: true` with a message that says what went wrong and what to do
@@ -26,11 +28,12 @@ export function noteNotFound(id: string, consequence = ""): ToolErrorResult {
 
 /**
  * Runs one KV operation. If KV fails (an outage, or the free plan's daily
- * write limit), it logs the real error for you and returns `failure` for the
- * model, which can't fix storage but can tell the user or retry.
+ * write limit), it logs the real error and whose call it was for you, and returns
+ * `failure` for the model, which can't fix storage but can tell the user or retry.
  */
 export async function withStorage<T>(
   tool: string,
+  { orgId, userId }: Caller,
   failure: string,
   run: () => Promise<T>,
 ): Promise<T | ToolErrorResult> {
@@ -38,7 +41,7 @@ export async function withStorage<T>(
     return await run();
   } catch (error) {
     // The log is for you (Workers Logs); the model only needs to know what to do.
-    console.error(`${tool}: notes storage failed`, error);
+    console.error(`${tool}: notes storage failed`, { orgId, userId }, error);
     return toolError(failure);
   }
 }

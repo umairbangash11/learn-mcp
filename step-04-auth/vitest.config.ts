@@ -19,6 +19,7 @@ export default defineConfig(async () => ({
     }),
   ],
   test: {
+    setupFiles: ["./test/setup.ts"],
     // The first run starts workerd and bundles the Worker, which can take a
     // few seconds on a cold machine. Vitest's 5-second default is too tight.
     testTimeout: 30_000,

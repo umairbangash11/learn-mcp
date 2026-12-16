@@ -1,12 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { Caller } from "../auth/caller";
 import { noteIdSchema, noteSchema, type NotesStore } from "../notes/store";
 import { isToolError, noteNotFound, storageUnavailable, withStorage } from "./errors";
 
 const inputSchema = z.object({ id: noteIdSchema });
 
 /** Registers `get_note`: one note's full text, by ID. */
-export function registerGetNote(server: McpServer, store: NotesStore): void {
+export function registerGetNote(server: McpServer, store: NotesStore, caller: Caller): void {
   server.registerTool(
     "get_note",
     {
@@ -23,7 +24,7 @@ export function registerGetNote(server: McpServer, store: NotesStore): void {
       },
     },
     async ({ id }) => {
-      const note = await withStorage("get_note", storageUnavailable("read the note"), () => store.get(id));
+      const note = await withStorage("get_note", caller, storageUnavailable("read the note"), () => store.get(id));
       if (isToolError(note)) return note;
       // A recoverable error: it says what went wrong and what to try next.
       if (!note) return noteNotFound(id);

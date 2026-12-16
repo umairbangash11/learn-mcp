@@ -15,6 +15,8 @@ import { registerDeleteNote } from "../src/tools/delete-note";
  * delete_note call the notifier exactly when the list of notes changed.
  */
 
+const CALLER = { userId: "user-1", orgId: "office-1", role: "member" } as const;
+
 type ToolCallback = (args: Record<string, unknown>, ctx: never) => Promise<{ isError?: boolean; structuredContent?: { id?: string } }>;
 
 /** Captures a tool's callback without a transport, by standing in for McpServer. */
@@ -34,8 +36,8 @@ describe("list-changed notifications", () => {
   it("are sent after a note is created, and after it is deleted", async () => {
     const store = new NotesStore(env.NOTES);
     const notesChanged = vi.fn();
-    const createNote = captureTool((server) => registerCreateNote(server, store, notesChanged));
-    const deleteNote = captureTool((server) => registerDeleteNote(server, store, notesChanged));
+    const createNote = captureTool((server) => registerCreateNote(server, store, CALLER, notesChanged));
+    const deleteNote = captureTool((server) => registerDeleteNote(server, store, CALLER, notesChanged));
 
     const created = await createNote({ account: "Sialkot Sports", kind: "call", text: "Asked for a catalogue." }, undefined as never);
     expect(created.isError).toBeFalsy();
@@ -48,7 +50,7 @@ describe("list-changed notifications", () => {
 
   it("are not sent when nothing changed", async () => {
     const notesChanged = vi.fn();
-    const deleteNote = captureTool((server) => registerDeleteNote(server, new NotesStore(env.NOTES), notesChanged));
+    const deleteNote = captureTool((server) => registerDeleteNote(server, new NotesStore(env.NOTES), CALLER, notesChanged));
 
     const result = await deleteNote({ id: "note_0000000000000_00000000" }, undefined as never);
     expect(result.isError).toBe(true);
