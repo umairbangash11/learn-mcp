@@ -62,6 +62,8 @@ ${body}
       // The address can hold an invitation or a sign-in request: don't send it to other sites.
       "Referrer-Policy": "same-origin",
       "X-Content-Type-Options": "nosniff",
+      // Browsers remember for a year to use https here, even if someone types http.
+      "Strict-Transport-Security": "max-age=31536000",
     },
   });
 }

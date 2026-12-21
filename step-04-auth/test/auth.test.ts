@@ -115,14 +115,25 @@ describe("offices", () => {
     const link = /http:\/\/localhost(\/invite\/[\w-]+)/.exec(invited)?.[1] ?? "";
     expect(link).not.toBe("");
 
-    // Someone else who gets hold of the link can't use it.
+    // Someone else who gets hold of the link can't use it, but is told which
+    // account they're in and can switch. The partner testing a link sees this too.
     const stranger = new Browser();
     await stranger.signUp("Stranger", "stranger@example.com");
-    expect((await stranger.request(link)).status).toBe(404);
+    const wrongAccount = await stranger.request(link);
+    expect(wrongAccount.status).toBe(404);
+    const shown = await wrongAccount.text();
+    expect(shown).toContain("stranger@example.com");
+    expect(shown).not.toContain("Fjordlys");
+    const switched = locationOf(await stranger.submit(link, { action: "switch-account" }));
+    expect(switched.pathname + switched.search).toBe(link.replace("/invite/", "/sign-in?invite="));
+    // Really signed out: the same link now asks them to sign in.
+    expect(locationOf(await stranger.request(link)).pathname).toBe("/sign-in");
+    await stranger.submit("/sign-in", { email: "stranger@example.com", password: "correct horse battery" });
     expect((await stranger.submit(link, {})).status).toBe(400);
 
     const bookkeeper = new Browser();
     const toSignIn = locationOf(await bookkeeper.request(link));
+    expect(toSignIn.pathname).toBe("/sign-in");
     expect(locationOf(await bookkeeper.signUp("Ola Bokholder", "ola@example.com", toSignIn.search)).pathname).toBe(link);
     expect(locationOf(await bookkeeper.submit(link, {})).pathname).toBe("/office");
     expect((await officesOf("ola@example.com")).map((o) => [o.name, o.role])).toEqual([

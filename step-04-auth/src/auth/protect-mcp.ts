@@ -13,9 +13,6 @@ import { type Auth, MCP_SCOPE, mcpResource } from "./create-auth";
  * answer is what makes Claude and ChatGPT start signing the user in.
  */
 export async function protectMcp(auth: Auth, request: Request, handler: StatelessMcpHandler): Promise<Response> {
-  // A browser's CORS preflight never carries a token. It gets headers only, no data.
-  if (request.method === "OPTIONS") return handler.fetch(request);
-
   const { baseURL } = await auth.$context;
   const guarded = requireMcpAuth(
     auth,

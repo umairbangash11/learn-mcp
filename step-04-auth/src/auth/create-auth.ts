@@ -29,10 +29,22 @@ export function mcpResource(baseURL: string): string {
 }
 
 /**
+ * Better Auth accepts a short secret, and the placeholder in .dev.vars.example
+ * is public. With either, anyone could forge a session, so refuse to start.
+ */
+function checkSecret(secret: string | undefined): void {
+  if (!secret || secret.length < 32 || secret.startsWith("replace-with-")) {
+    throw new Error("BETTER_AUTH_SECRET is missing or too weak: set it to at least 32 random characters.");
+  }
+}
+
+/**
  * Builds the sign-in server. No import here needs the Workers runtime, so the
  * `auth` CLI can load the same options in Node to generate the D1 schema.
  */
 export function createAuth({ database, baseURL, secret }: AuthConfig) {
+  checkSecret(secret);
+
   // The callbacks below run later, during a request, when `auth` exists.
   const context = (): Promise<AuthContext> => contextOf(auth);
 

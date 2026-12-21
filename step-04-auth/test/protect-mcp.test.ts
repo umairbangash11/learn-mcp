@@ -50,6 +50,7 @@ describe("a request without a good token", () => {
       "not a token": "hello",
       "wrong signature": `${header}.${payload}.${signature.split("").reverse().join("")}`,
       "changed office, old signature": `${header}.${btoa(JSON.stringify({ ...claims, [ORG_CLAIM]: "other" })).replaceAll("=", "")}.${signature}`,
+      "no signature at all": `${btoa('{"alg":"none","typ":"JWT"}').replaceAll("=", "")}.${payload}.`,
       expired: await signed({ iat: now - 7200, exp: now - 3600 }),
       "another server's audience": await signed({ aud: "https://other.example/mcp" }),
       "another issuer": await signed({ iss: "https://other.example" }),

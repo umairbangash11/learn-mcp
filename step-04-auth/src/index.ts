@@ -5,6 +5,7 @@ import { getAuth } from "./auth";
 import { type Caller, callerFrom } from "./auth/caller";
 import { protectMcp } from "./auth/protect-mcp";
 import { contextOf, listStaff } from "./auth/offices";
+import { refuseHttp } from "./https";
 import { NotesStore } from "./notes/store";
 import { findPage, servePage } from "./pages";
 import { registerSummarizeNotesPrompt } from "./prompts/summarize-notes";
@@ -64,7 +65,12 @@ function createServer(caller: Caller): McpServer {
  * request data, so it is safe to share across requests. Cloudflare recommends
  * module scope for it.
  */
-const handler = createMcpHandler(({ authInfo }) => createServer(callerFrom(authInfo)), { route: "/mcp" });
+const handler = createMcpHandler(({ authInfo }) => createServer(callerFrom(authInfo)), {
+  route: "/mcp",
+  // Claude and ChatGPT call from their own servers, not from a web page, so no
+  // other website gets permission to call this from a browser.
+  corsOptions: false,
+});
 
 /**
  * The only Better Auth addresses open to the internet: what an AI app needs to
@@ -89,6 +95,9 @@ const PUBLIC_AUTH_PATHS: ReadonlySet<string> = new Set([
 export default {
   // Cloudflare needs an object with fetch(), not the handler as the default export.
   async fetch(request) {
+    const refused = refuseHttp(request, env.BETTER_AUTH_URL);
+    if (refused) return refused;
+
     const { pathname } = new URL(request.url);
     if (pathname === "/mcp") return protectMcp(getAuth(), request, handler);
     if (PUBLIC_AUTH_PATHS.has(pathname)) return getAuth().handler(request);

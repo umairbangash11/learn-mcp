@@ -89,9 +89,15 @@ ${sections}
 export async function invitation(auth: Auth, request: Request, url: URL): Promise<Response> {
   const { headers } = request;
   const id = url.pathname.slice("/invite/".length);
-  if (!(await auth.api.getSession({ headers }))) return redirect(`/sign-in?invite=${encodeURIComponent(id)}`);
+  const signIn = `/sign-in?invite=${encodeURIComponent(id)}`;
+  const session = await auth.api.getSession({ headers });
+  if (!session) return redirect(signIn);
 
   if (request.method === "POST") {
+    if (field(await request.formData(), "action") === "switch-account") {
+      const result = await callAuth(auth, request, "/sign-out", {});
+      return redirect(signIn, result.cookies);
+    }
     const result = await callAuth(auth, request, "/organization/accept-invitation", { invitationId: id });
     if (result.ok) return redirect("/office", result.cookies);
     return page("Invitation", errorText(messageOf(result)) || html``, 400);
@@ -101,8 +107,10 @@ export async function invitation(auth: Auth, request: Request, url: URL): Promis
   const found = await auth.api.getInvitation({ query: { id }, headers }).catch(() => null);
   if (!found) {
     return page(
-      "Invitation not found",
-      html`<p>It may have expired or been used, or it was made for another email address. Ask the partner for a new link, or <a href="/office">see your office</a>.</p>`,
+      "This invitation isn't for this account",
+      html`<p>You are signed in as <strong>${session.user.email}</strong>. If the invitation was made for another email address, sign in with that one:</p>
+<form method="post"><button name="action" value="switch-account">Use another account</button></form>
+<p>If this is the right address, the invitation has expired or was already used. Ask the partner for a new link, or <a href="/office">see your office</a>.</p>`,
       404,
     );
   }
@@ -110,6 +118,6 @@ export async function invitation(auth: Auth, request: Request, url: URL): Promis
   return page(
     "Join an office",
     html`<p>${found.inviterEmail} invites you to join <strong>${found.organizationName}</strong> as a ${role}.</p>
-<form method="post"><button>Join</button></form>`,
+<form method="post"><button name="action" value="join">Join</button></form>`,
   );
 }

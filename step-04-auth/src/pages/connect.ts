@@ -1,7 +1,7 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import type { Auth } from "../auth/create-auth";
 import { callAuth, messageOf, redirect } from "./auth-call";
-import { errorText, html, page } from "./html";
+import { errorText, type Html, html, page } from "./html";
 
 /**
  * The pages a person sees while connecting Claude or ChatGPT: sign in (or sign
@@ -22,6 +22,14 @@ function afterSignIn(url: URL): string {
   return invitation && INVITATION_ID.test(invitation) ? `/invite/${invitation}` : "/office";
 }
 
+/** Tells someone who came from an invite link which account to use. */
+function invitationHint(url: URL): Html | false {
+  return (
+    url.searchParams.has("invite") &&
+    html`<p>To open your invitation, use the email address it was made for.</p>`
+  );
+}
+
 function field(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
@@ -31,6 +39,7 @@ function signInPage(url: URL, error?: string, email = ""): Response {
   return page(
     "Sign in",
     html`${errorText(error)}
+${invitationHint(url)}
 <form method="post">
 <label>Email <input name="email" type="email" autocomplete="username" required value="${email}"></label>
 <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -45,6 +54,7 @@ function signUpPage(url: URL, error?: string, name = "", email = ""): Response {
   return page(
     "Create an account",
     html`${errorText(error)}
+${invitationHint(url)}
 <form method="post">
 <label>Your name <input name="name" autocomplete="name" required maxlength="100" value="${name}"></label>
 <label>Email <input name="email" type="email" autocomplete="username" required value="${email}"></label>
