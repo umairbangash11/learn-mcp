@@ -34,6 +34,9 @@ export default defineConfig({
 			// .dev.vars (which git ignores) for `cf dev`. Never written here.
 			BETTER_AUTH_SECRET: bindings.secret(),
 			BETTER_AUTH_URL: bindings.secret(),
+			// The Neon connection string: the dev branch in .dev.vars, and the step-05
+			// branch when deployed. Business data lives there, never in D1.
+			DATABASE_URL: bindings.secret(),
 		},
 	},
 });

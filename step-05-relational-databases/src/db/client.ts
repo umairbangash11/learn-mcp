@@ -1,0 +1,61 @@
+import { env } from "cloudflare:workers";
+import { Client } from "pg";
+
+/** All a query function gets: it can run SQL with parameters, and nothing else. */
+export type Query = <Row extends object>(sql: string, params?: unknown[]) => Promise<Row[]>;
+
+/** Neon pauses an idle database, and waking it takes a moment, so allow for that. */
+const CONNECT_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs `run` against Neon in one read-only transaction, then closes the
+ * connection. Every tool that reads business data goes through here.
+ *
+ * - A new Client each time: on Workers, a connection opened by one request
+ *   can't be used by another, so there is nothing safe to share.
+ * - READ ONLY: Postgres itself refuses a write, even if a query has a bug.
+ * - statement_timeout: a slow query is stopped instead of hanging the tool.
+ */
+export async function readDatabase<T>(
+  run: (query: Query) => Promise<T>,
+  connectionString: string = env.DATABASE_URL,
+): Promise<T> {
+  const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
+  // Without a listener, a dropped connection is an unhandled error that crashes the request.
+  client.on("error", (error) => console.error(describeDatabaseError("connection lost", error).message));
+
+  try {
+    await client.connect().catch((error) => {
+      throw describeDatabaseError("connection failed", error);
+    });
+    try {
+      await client.query("BEGIN READ ONLY; SET LOCAL statement_timeout = '10s'");
+      const result = await run(async <Row extends object>(sql: string, params: unknown[] = []) => {
+        return (await client.query<Row>(sql, params)).rows;
+      });
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      throw describeDatabaseError("query failed", error);
+    }
+  } finally {
+    // Closing also ends a transaction that failed. A failure to close must not hide the real error.
+    await client.end().catch(() => {});
+  }
+}
+
+/**
+ * A new error that is safe to log. The original can hold the database's host
+ * and user name, or values from a customer's row, so only its code is kept:
+ * look it up at https://www.postgresql.org/docs/current/errcodes-appendix.html.
+ * Class 42 is a mistake in our own SQL, so there the message is kept too.
+ */
+export function describeDatabaseError(what: string, error: unknown): Error {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  // An error from our own code, not from Postgres or the network, passes through unchanged.
+  if (typeof code !== "string" && what === "query failed" && error instanceof Error) return error;
+  const timedOut = /time(d )?out/i.test(String(message));
+  const known = typeof code === "string" ? code : timedOut ? "timed out" : "no code";
+  const detail = known.startsWith("42") ? `: ${String(message)}` : "";
+  return new Error(`Database ${what} (${known})${detail}`);
+}

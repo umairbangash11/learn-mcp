@@ -8,3 +8,7 @@ BETTER_AUTH_SECRET=replace-with-32-or-more-random-characters
 
 # This server's own address, with no path. Tokens are made for <address>/mcp.
 BETTER_AUTH_URL=http://localhost:5173
+
+# The Neon dev branch's DIRECT address, for `cf dev` and `npm run db:migrate -- dev`:
+# in Neon, open Connect, choose the dev branch and turn "Connection pooling" off.
+DATABASE_URL=postgresql://user:password@host/database?sslmode=require
