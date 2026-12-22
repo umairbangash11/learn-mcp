@@ -126,3 +126,11 @@ Without `--local`, that command changes the live database.
 ## Defence video
 
 ## Reflection
+
+What I learned: In Step 04 I learned auth: without a key (token) the guard gives 401, and with a bookkeeper's key I can't open the partner's things (403). The partner can see the staff list but not the bookkeepers' notes, and for Norwegian client data I must follow GDPR and keep it in the EU.
+
+What was hard and how I got past it: The hard part was signing in as the bookkeeper, because I forgot the password. I understood that in one browser I must sign out first, and that Claude's connector must be disconnected first. I got past it by using Disconnect → Connect, making a new bookkeeper bk@example.com, and writing the password down.
+
+What I will learn next: Next I will learn how a partner can remove a member who no longer works in the office, how to stop duplicate notes when ChatGPT retries, and then how to use an EU database for real client data.
+
+1. B
