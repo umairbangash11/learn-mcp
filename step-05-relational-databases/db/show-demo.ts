@@ -1,12 +1,14 @@
 import { ANOMALIES } from "./anomalies.ts";
 import { connectDirect } from "./connect.ts";
 import { printDemo, runDemo } from "./demo.ts";
-import { FIRST_NORMAL_FORM } from "./normal-forms.ts";
+import { FIRST_NORMAL_FORM, SECOND_NORMAL_FORM, THIRD_NORMAL_FORM } from "./normal-forms.ts";
 
-// Usage: npm run db:show -- anomalies   (or 1nf). Only ever the dev branch, and nothing is changed.
+// Usage: npm run db:show -- anomalies   (or 1nf, 2nf, 3nf). Only ever the dev branch, and nothing is changed.
 const DEMOS = new Map([
   ["anomalies", ANOMALIES],
   ["1nf", FIRST_NORMAL_FORM],
+  ["2nf", SECOND_NORMAL_FORM],
+  ["3nf", THIRD_NORMAL_FORM],
 ]);
 
 try {
