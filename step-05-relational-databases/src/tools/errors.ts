@@ -20,12 +20,6 @@ export function toolError(message: string): ToolErrorResult {
   return { isError: true, content: [{ type: "text", text: message }] };
 }
 
-export function noteNotFound(id: string, consequence = ""): ToolErrorResult {
-  return toolError(
-    `There is no note with ID ${id}${consequence}. It may have been deleted, or the ID may be mistyped. Use list_notes to see the IDs of the user's own notes.`,
-  );
-}
-
 /**
  * The user isn't allowed to do this. Like HTTP 403, but as a tool error: the
  * token is fine, and the model should explain rather than sign in again.
@@ -35,8 +29,7 @@ export function forbidden(reason: string): ToolErrorResult {
 }
 
 /**
- * Runs one storage operation. If it fails (an outage, or the free plan's daily
- * write limit), it logs the real error and whose call it was for you, and returns
+ * Runs one storage operation. If it fails (an outage, or a query that takes too long), it logs the real error and whose call it was for you, and returns
  * `failure` for the model, which can't fix storage but can tell the user or retry.
  */
 export async function withStorage<T>(
@@ -54,9 +47,9 @@ export async function withStorage<T>(
   }
 }
 
-/** The usual message when storage fails: what didn't happen, then what to do. */
-export function storageUnavailable(action: string, next = "Try again in a moment."): string {
-  return `Couldn't ${action} because the notes storage didn't respond. ${next}`;
+/** The usual message when Neon fails: what didn't happen, then what to do. */
+export function databaseUnavailable(action: string): string {
+  return `Couldn't ${action} because the sales database didn't respond. Try again in a moment.`;
 }
 
 export function isToolError(value: unknown): value is ToolErrorResult {

@@ -1,40 +1,24 @@
-import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client } from "pg";
+import type { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../../db/migrate.ts";
+import { createDatabase, type OwnDatabase } from "./database.ts";
 
-/** Each test gets an empty database of its own, on the test run's Postgres. */
+/** Each test gets an empty database of its own. */
 let folder: string;
-let url: URL;
+let database: OwnDatabase;
 let client: Client;
-
-async function connect(address: URL): Promise<Client> {
-  const connected = new Client({ connectionString: address.href });
-  await connected.connect();
-  return connected;
-}
-
-/** Runs one statement on the server's main test database. */
-async function onServer(sql: string): Promise<void> {
-  const admin = await connect(new URL(process.env.TEST_DATABASE_URL ?? ""));
-  await admin.query(sql);
-  await admin.end();
-}
 
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), "learn-mcp-migrations-"));
-  url = new URL(process.env.TEST_DATABASE_URL ?? "");
-  url.pathname = `/migrate_${randomBytes(6).toString("hex")}`;
-  await onServer(`CREATE DATABASE ${url.pathname.slice(1)}`);
-  client = await connect(url);
+  database = await createDatabase();
+  client = database.client;
 });
 
 afterEach(async () => {
-  await client.end();
-  await onServer(`DROP DATABASE ${url.pathname.slice(1)}`);
+  await database.drop();
   await rm(folder, { recursive: true });
 });
 
@@ -97,7 +81,7 @@ describe("migrate", () => {
 
   it("lets two runs start together without applying anything twice", async () => {
     await add("001_create.sql", "CREATE TABLE city (name text); SELECT pg_sleep(0.3);");
-    const other = await connect(url);
+    const other = await database.connect();
     const results = await Promise.all([migrate(client, folder), migrate(other, folder)]);
     await other.end();
     expect(results.flat()).toEqual(["001_create.sql"]);

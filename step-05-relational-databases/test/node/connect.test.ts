@@ -31,7 +31,9 @@ describe("checkBranchId", () => {
     expect(() => checkBranchId("dev", null)).toThrow("isn't on Neon");
   });
 
-  it("refuses step-05 until its ID has been confirmed", () => {
-    expect(() => checkBranchId("step-05", "br-any-branch")).toThrow("no ID is confirmed for step-05");
+  it("never mixes up dev and step-05", () => {
+    expect(() => checkBranchId("step-05", "br-solitary-forest-bg588l0d")).not.toThrow();
+    expect(() => checkBranchId("step-05", "br-icy-dream-bgkkoytg")).toThrow("Stopped, nothing was changed.");
+    expect(() => checkBranchId("dev", "br-solitary-forest-bg588l0d")).toThrow("Stopped, nothing was changed.");
   });
 });

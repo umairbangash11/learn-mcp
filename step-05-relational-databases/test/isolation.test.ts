@@ -1,8 +1,11 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ORG_CLAIM } from "../src/auth/create-auth";
-import { callToolOk, rpc, type ToolResult } from "./mcp";
+import { QUESTION_NAMES } from "../src/sales/questions";
+import { COMPARABLE_QUESTIONS } from "../src/sales/spreadsheet";
+import { callToolOk, type ToolResult } from "./mcp";
 import { claimsOf, connectAs, signedLike } from "./oauth";
+import { asOwner, loadTinyCompany, officeOf } from "./sales";
 
 /*
  * Kari is the partner of one office and Ola its bookkeeper. Ola also has the
@@ -24,46 +27,71 @@ beforeAll(async () => {
     .bind("ola-in-office", office, claimsOf(olaPersonal).sub, new Date(Date.now() + 1000).toISOString())
     .run();
   ola = await signedLike(olaPersonal, { [ORG_CLAIM]: office });
+
+  // Record every answer while Kari's office is the only one of the two with sales.
+  await loadTinyCompany(office);
+  for (const [tool, args] of EVERY_CALL) alone.set(callName(tool, args), await callToolOk(tool, args, kari));
+
+  // Then Per's office gets the same sales, except that its names are all marked.
+  await loadTinyCompany(officeOf(per));
+  await asOwner(async (client) => {
+    for (const sql of [
+      "UPDATE customers SET name = 'SECRET ' || name, city = 'SECRET ' || city WHERE org_id = $1",
+      "UPDATE products SET name = 'SECRET ' || name WHERE org_id = $1",
+      "UPDATE categories SET name = 'SECRET ' || name WHERE org_id = $1",
+      "UPDATE orders SET order_number = 'SECRET ' || order_number WHERE org_id = $1",
+      `UPDATE staging.flat_sales SET customer_name = 'SECRET ' || customer_name, customer_city = 'SECRET ' || customer_city,
+        product_name = 'SECRET ' || product_name WHERE org_id = $1`,
+    ]) {
+      await client.query(sql, [officeOf(per)]);
+    }
+  });
 });
 
-async function addNote(token: string, text: string): Promise<string> {
-  const result = await callToolOk("create_note", { client: "Nordlys Bakeri AS", kind: "invoice", text }, token);
-  return result.structuredContent?.id as string;
-}
+/** Kari's answers from before Per's office had any sales. */
+const alone = new Map<string, ToolResult>();
+const callName = (tool: string, args: Record<string, unknown>) => `${tool} ${JSON.stringify(args)}`;
 
-function noteIds(result: ToolResult): string[] {
-  return (result.structuredContent?.notes as { id: string }[]).map((n) => n.id);
-}
+/** Every sales tool, with every question it knows. */
+const EVERY_CALL: [tool: string, args: Record<string, unknown>][] = [
+  ["describe_schema", {}],
+  ...QUESTION_NAMES.map((question): [string, Record<string, unknown>] => ["answer_business_question", { question, limit: 50 }]),
+  ...COMPARABLE_QUESTIONS.map((question): [string, Record<string, unknown>] => ["compare_designs", { question }]),
+];
 
-describe("notes belong to one user in one office", () => {
-  it("stores each note under the office and user", async () => {
-    const id = await addNote(ola, "Invoice 1042 is missing the VAT number.");
-    expect(await env.NOTES.get(`org:${office}:user:${claimsOf(ola).sub}:note:${id}`)).toContain("Invoice 1042");
-  });
+describe("sales belong to one office", () => {
+  it.each(EVERY_CALL)("%s %o shows only the caller's own office", async (tool, args) => {
+    const own = await callToolOk(tool, args, kari);
+    const other = await callToolOk(tool, args, per);
+    const none = await callToolOk(tool, args, olaPersonal);
 
-  it("hides a note from everyone else, even with its ID", async () => {
-    const id = await addNote(ola, "Only Ola may see this.");
-    // The partner of the same office, a stranger, and Ola working in the other office.
-    for (const [who, token] of Object.entries({ kari, per, olaPersonal })) {
-      expect((await callToolOk("get_note", { id }, token)).isError, who).toBe(true);
-      expect((await callToolOk("delete_note", { id }, token)).isError, who).toBe(true);
-      expect(noteIds(await callToolOk("list_notes", {}, token)), who).not.toContain(id);
+    expect(own.isError).toBeFalsy();
+    expect(JSON.stringify(own)).not.toContain("SECRET");
+    // Another office's sales must not change anything, not even a count or a total.
+    expect(own).toEqual(alone.get(callName(tool, args)));
+    // The same sales give the same answer in the other office.
+    const plain = (value: unknown) => JSON.parse(JSON.stringify(value).replaceAll("SECRET ", ""));
+    expect(plain(other.structuredContent)).toEqual(own.structuredContent);
 
-      const read = await rpc("resources/read", { uri: `note://${id}` }, token);
-      expect(read.error?.code, who).toBe(-32602);
-      const listed = await rpc<{ resources: { name: string }[] }>("resources/list", {}, token);
-      expect(listed.result?.resources.map((r) => r.name), who).not.toContain(id);
+    // An office without sales gets nothing, not somebody else's.
+    for (const name of ["SECRET", "Alfa", "Beta", "Gamma", "T-1", "2120"]) expect(JSON.stringify(none)).not.toContain(name);
+    if (tool === "describe_schema") {
+      expect((none.structuredContent?.tables as { rows: number }[]).every((t) => t.rows === 0)).toBe(true);
+    } else {
+      expect(none.content[0]?.text).toMatch(/^This company has no/);
+      const { rows, differences } = none.structuredContent ?? {};
+      expect(rows ?? differences).toEqual([]);
     }
-    // Nobody's attempt deleted it: the owner still has it.
-    expect((await callToolOk("get_note", { id }, ola)).structuredContent).toMatchObject({ id });
   });
 
-  it("gives nothing away when someone passes another user's cursor", async () => {
-    for (const n of [1, 2, 3]) await addNote(ola, `Private ${n}`);
-    const { nextCursor } = (await callToolOk("list_notes", { limit: 1 }, ola)).structuredContent ?? {};
-    expect(nextCursor).toEqual(expect.any(String));
-    const result = await callToolOk("list_notes", { cursor: nextCursor }, per);
-    expect(JSON.stringify(result)).not.toContain("Private");
+  it("gives a bookkeeper the same sales as the partner of the office", async () => {
+    const args = { question: "best_customers" };
+    expect(await callToolOk("answer_business_question", args, ola)).toEqual(await callToolOk("answer_business_question", args, kari));
+  });
+
+  it("ignores a company ID slipped into the arguments", async () => {
+    const result = await callToolOk("answer_business_question", { question: "best_customers", org_id: officeOf(per) }, kari);
+    expect(JSON.stringify(result)).not.toContain("SECRET");
   });
 });
 

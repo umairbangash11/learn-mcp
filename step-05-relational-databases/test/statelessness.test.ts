@@ -1,23 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { callToolOk } from "./mcp";
+import { connectAs } from "./oauth";
+import { asOwner, loadTinyCompany, officeOf } from "./sales";
+
+let first: string;
+let second: string;
+
+beforeAll(async () => {
+  first = await connectAs("First Partner", "first@example.com");
+  second = await connectAs("Second Partner", "second@example.com");
+  await loadTinyCompany(officeOf(first));
+  await loadTinyCompany(officeOf(second));
+  // The same company, except that everything costs ten times as much.
+  await asOwner((client) => client.query("UPDATE order_items SET unit_price = unit_price * 10 WHERE org_id = $1", [officeOf(second)]));
+});
 
 describe("a stateless server", () => {
-  it("keeps 20 concurrent create_note calls apart, and every note can be read back", async () => {
-    const clients = Array.from({ length: 20 }, (_, i) => `Client ${i + 1}`);
-
-    // Fire all 20 at once so they overlap inside the same Worker isolate.
-    const created = await Promise.all(
-      clients.map((client) => callToolOk("create_note", { client, kind: "invoice", text: `Invoice for ${client}.` })),
+  it("keeps 20 overlapping calls from two offices apart", async () => {
+    const tokens = Array.from({ length: 20 }, (_, i) => (i % 2 ? second : first));
+    const results = await Promise.all(
+      tokens.map((token) => callToolOk("answer_business_question", { question: "average_order_value" }, token)),
     );
-
-    const ids = created.map((result) => result.structuredContent?.id);
-    expect(new Set(ids).size).toBe(20);
-
-    // Each note is read back in a separate request, so it can only come from KV, not memory.
-    for (const [i, id] of ids.entries()) {
-      const read = await callToolOk("get_note", { id });
-      expect(read.isError).toBeFalsy();
-      expect(read.structuredContent).toMatchObject({ id, client: clients[i], text: `Invoice for ${clients[i]}.` });
-    }
+    expect(results.map((r) => (r.structuredContent?.rows as { average: number }[])[0]?.average)).toEqual(
+      tokens.map((token) => (token === first ? 530 : 5300)),
+    );
   });
 });

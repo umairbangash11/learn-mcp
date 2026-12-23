@@ -176,7 +176,7 @@ ${identity}
 <li>Sends you back to: <strong>${hostOf(oauth.get("redirect_uri") ?? "")}</strong></li>
 <li>Office: <strong>${office.name}</strong></li>
 </ul>
-<p>It will be able to read, add and delete your own client notes in this office. If you are a partner, it can also see your list of staff.</p>
+<p>It will be able to read this office's sales, clients and prices, but not change them. If you are a partner, it can also see your list of staff.</p>
 <form method="post">
 <input type="hidden" name="organizationId" value="${office.id}">
 <button name="answer" value="allow">Allow</button>

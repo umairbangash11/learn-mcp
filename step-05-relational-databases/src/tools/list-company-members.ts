@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
 import { ROLE_LABELS, type StaffPage } from "../auth/offices";
-import { forbidden, isToolError, storageUnavailable, withStorage } from "./errors";
+import { forbidden, isToolError, withStorage } from "./errors";
 
 const inputSchema = z.object({
   limit: z

@@ -1,15 +1,17 @@
-import { Client } from "pg";
+import type { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ANOMALIES } from "../../db/anomalies.ts";
 import { runDemo } from "../../db/demo.ts";
 import { FIRST_NORMAL_FORM, SECOND_NORMAL_FORM, THIRD_NORMAL_FORM } from "../../db/normal-forms.ts";
+import { createMigratedDatabase, type OwnDatabase } from "./database.ts";
 
+let database: OwnDatabase;
 let client: Client;
 beforeAll(async () => {
-  client = new Client({ connectionString: process.env.TEST_DATABASE_URL });
-  await client.connect();
+  database = await createMigratedDatabase();
+  client = database.client;
 });
-afterAll(() => client.end());
+afterAll(() => database.drop());
 
 async function one(sql: string): Promise<Record<string, unknown>> {
   return (await client.query(sql)).rows[0];

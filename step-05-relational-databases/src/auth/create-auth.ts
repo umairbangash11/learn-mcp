@@ -49,7 +49,7 @@ export function createAuth({ database, baseURL, secret }: AuthConfig) {
   const context = (): Promise<AuthContext> => contextOf(auth);
 
   const auth = betterAuth({
-    appName: "Client notes",
+    appName: "Sales assistant",
     // Where users, sessions, offices, OAuth clients and signing keys are stored.
     database,
     // The public address. Better Auth builds the issuer, cookies and links from it.

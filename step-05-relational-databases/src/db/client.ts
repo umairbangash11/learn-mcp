@@ -22,7 +22,11 @@ export async function readDatabase<T>(
 ): Promise<T> {
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   // Without a listener, a dropped connection is an unhandled error that crashes the request.
-  client.on("error", (error) => console.error(describeDatabaseError("connection lost", error).message));
+  // On Workers, pg also reports one when we close the connection ourselves: that is no news.
+  let closing = false;
+  client.on("error", (error) => {
+    if (!closing) console.error(describeDatabaseError("connection lost", error).message);
+  });
 
   try {
     await client.connect().catch((error) => {
@@ -40,6 +44,7 @@ export async function readDatabase<T>(
     }
   } finally {
     // Closing also ends a transaction that failed. A failure to close must not hide the real error.
+    closing = true;
     await client.end().catch(() => {});
   }
 }

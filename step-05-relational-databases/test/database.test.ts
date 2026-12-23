@@ -23,6 +23,13 @@ describe("readDatabase, from inside the Workers runtime", () => {
     expect(row?.name).toBe("Bjørn's '; DROP TABLE orders; --");
   });
 
+  it("logs nothing when all goes well, even after closing", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (let i = 0; i < 5; i++) await readDatabase((query) => query("SELECT 1"));
+    await new Promise((resolve) => setTimeout(resolve, 200)); // late socket events
+    expect(log.mock.calls).toEqual([]);
+  });
+
   it("refuses to write", async () => {
     // 25006 is Postgres's code for a write in a read-only transaction.
     expect(await failure(readDatabase((query) => query("CREATE TABLE oops (id int)")))).toBe(

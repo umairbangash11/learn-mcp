@@ -7,11 +7,11 @@ import { Client } from "pg";
  * The Neon branches these scripts may use. `file` holds the branch's direct
  * connection string, and git ignores it. `id` is the branch's ID in the Neon
  * console: it isn't a secret, and it proves that the string in the file leads to
- * the right branch. A branch with no confirmed ID is always refused.
+ * the right branch. Any other branch, production included, is refused.
  */
 const BRANCHES = {
   dev: { file: ".dev.vars", id: "br-icy-dream-bgkkoytg" },
-  "step-05": { file: "db/.env.step-05", id: null },
+  "step-05": { file: "db/.env.step-05", id: "br-solitary-forest-bg588l0d" },
 } as const;
 export type Branch = keyof typeof BRANCHES;
 
@@ -43,9 +43,6 @@ export function parseConnectionString(text: string, file: string): string {
 export function checkBranchId(branch: Branch, actual: string | null): void {
   const { file, id } = BRANCHES[branch];
   const reached = actual ? `Neon branch ${actual}` : "a database that isn't on Neon";
-  if (id === null) {
-    throw new Error(`Stopped, nothing was changed. ${file} leads to ${reached}, but no ID is confirmed for ${branch}. Compare it with the Neon console, then add it to db/connect.ts.`);
-  }
   if (actual !== id) {
     throw new Error(`Stopped, nothing was changed. ${file} leads to ${reached}, but ${branch} is ${id}. Copy the ${branch} branch's connection string again.`);
   }

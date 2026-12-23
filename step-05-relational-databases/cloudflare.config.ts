@@ -6,8 +6,7 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 // Each step deploys as its own Worker, so earlier steps stay live while they are
 // graded. compatibilityDate is the day this step was created, in UTC. No
 // nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
-// NOTES is this step's own KV namespace (learn-mcp-step-05-notes), never step 4's,
-// and DB is this step's own D1 auth database.
+// DB is this step's own D1 auth database, never step 4's. The sales are in Neon.
 
 export default defineConfig({
 	worker: {
@@ -18,9 +17,6 @@ export default defineConfig({
 			enabled: true,
 		},
 		env: {
-			NOTES: bindings.kv({
-				id: "f5efcf97137f491e8b0b85b453746787",
-			}),
 			// Better Auth's database: users, sessions, offices (organizations),
 			// members and OAuth clients. Auth data only; business data never goes
 			// here. This step's own database (learn-mcp-step-05-auth). Its
