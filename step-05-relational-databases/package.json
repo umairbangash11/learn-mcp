@@ -9,7 +9,7 @@
     "typecheck": "cf workers types && tsc && tsc -p test",
     "test": "vitest run",
     "db:check": "vitest run --mode dev-branch",
-    "db:anomalies": "node db/show-anomalies.ts",
+    "db:show": "node db/show-demo.ts",
     "db:migrate": "node db/run-migrations.ts",
     "auth:generate": "auth generate --config src/auth/cli.ts --yes --output migrations/0001_better_auth.sql"
   },

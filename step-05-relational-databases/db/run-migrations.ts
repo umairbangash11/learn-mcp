@@ -16,6 +16,7 @@ function explain(error: unknown): string {
 try {
   if (!isBranch(branch)) throw new Error("Say which Neon branch: npm run db:migrate -- dev   (or step-05)");
   const client = await connectDirect(branch);
+  console.log(`Connected to ${branch}, and its branch ID is the confirmed one.`);
   try {
     const applied = await migrate(client, join(import.meta.dirname, "migrations"));
     console.log(applied.length ? `Applied to ${branch}:\n- ${applied.join("\n- ")}` : `${branch} is up to date.`);

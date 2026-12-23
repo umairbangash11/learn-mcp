@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseConnectionString } from "../../db/connect.ts";
+import { checkBranchId, parseConnectionString } from "../../db/connect.ts";
 
 const parse = (text: string) => parseConnectionString(text, ".dev.vars");
 
@@ -21,5 +21,17 @@ describe("parseConnectionString", () => {
     }
     expect(message).toContain("it must start with postgresql://");
     expect(message).not.toContain("hunter2");
+  });
+});
+
+describe("checkBranchId", () => {
+  it("accepts only the confirmed dev branch", () => {
+    expect(() => checkBranchId("dev", "br-icy-dream-bgkkoytg")).not.toThrow();
+    expect(() => checkBranchId("dev", "br-some-other-branch")).toThrow(/^Stopped, nothing was changed.*br-some-other-branch/);
+    expect(() => checkBranchId("dev", null)).toThrow("isn't on Neon");
+  });
+
+  it("refuses step-05 until its ID has been confirmed", () => {
+    expect(() => checkBranchId("step-05", "br-any-branch")).toThrow("no ID is confirmed for step-05");
   });
 });

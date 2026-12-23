@@ -1,19 +1,10 @@
-import type { Client } from "pg";
+import type { Demo } from "./demo.ts";
 
 /*
- * Shows what goes wrong when every fact is repeated on every row of
- * staging.flat_sales. It really changes rows, inside one transaction that is
- * always rolled back, so the table is the same afterwards.
+ * What goes wrong when every fact is repeated on every row of staging.flat_sales.
+ * These statements really change rows, but runDemo() always rolls them back.
  */
-
-interface Step {
-  say: string;
-  sql: string;
-  /** This statement is supposed to be refused. */
-  fails?: boolean;
-}
-
-export const ANOMALIES: Record<string, Step[]> = {
+export const ANOMALIES: Demo = {
   "UPDATE ANOMALY: one fact, many copies": [
     {
       say: "Where is Elgtråkk Sport AS? The spreadsheet already gives two answers.",
@@ -74,49 +65,3 @@ WHERE org_id = 'demo-mn-regnskap'`,
     },
   ],
 };
-
-export interface Outcome {
-  say: string;
-  sql: string;
-  rows: Record<string, unknown>[];
-  /** What happened, for a statement that returns no rows. */
-  result: string;
-}
-
-export async function showAnomalies(client: Client): Promise<Record<string, Outcome[]>> {
-  const shown: Record<string, Outcome[]> = {};
-  await client.query("BEGIN");
-  try {
-    for (const [title, steps] of Object.entries(ANOMALIES)) {
-      const outcomes: Outcome[] = [];
-      for (const { say, sql, fails } of steps) {
-        // A refused statement would end the transaction, so mark a point to return to.
-        if (fails) await client.query("SAVEPOINT before_failure");
-        try {
-          const { rows, command, rowCount } = await client.query(sql);
-          if (fails) throw new Error("This statement should have been refused.");
-          outcomes.push({ say, sql, rows, result: `${command}: ${rowCount} row(s)` });
-        } catch (error) {
-          if (!fails || !(error as { code?: string }).code) throw error;
-          await client.query("ROLLBACK TO SAVEPOINT before_failure");
-          outcomes.push({ say, sql, rows: [], result: `Refused: ${(error as Error).message}` });
-        }
-      }
-      shown[title] = outcomes;
-    }
-    return shown;
-  } finally {
-    await client.query("ROLLBACK");
-  }
-}
-
-export function printAnomalies(shown: Record<string, Outcome[]>): void {
-  for (const [title, outcomes] of Object.entries(shown)) {
-    console.log(`\n=== ${title}`);
-    for (const { say, sql, rows, result } of outcomes) {
-      console.log(`\n${say}\n\n${sql};\n`);
-      if (rows.length) console.table(rows);
-      else console.log(`-> ${result}`);
-    }
-  }
-}
