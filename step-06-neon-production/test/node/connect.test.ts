@@ -49,13 +49,16 @@ describe("checkBranchId", () => {
     }
   });
 
+  it("knows step 06's own branch", () => {
+    expect(() => checkBranchId("step-06", "br-holy-wind-bgiwfj39")).not.toThrow();
+  });
+
   it("refuses a branch whose ID isn't confirmed", () => {
     expect(() => checkBranchId("dev", DEV, null)).toThrow("no confirmed ID yet");
   });
 
-  // Replace this test when the IDs are filled in: it describes the step's first day.
-  it("doesn't connect to either branch until its ID is filled in", async () => {
+  // Replace this test when the dev branch's ID is filled in.
+  it("doesn't connect to dev until its ID is filled in", async () => {
     await expect(connectDirect("dev")).rejects.toThrow("no confirmed ID yet");
-    await expect(connectDirect("step-06")).rejects.toThrow("no confirmed ID yet");
   });
 });

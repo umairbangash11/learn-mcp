@@ -15,7 +15,7 @@ import { Client } from "pg";
 export type Branch = "dev" | "step-06";
 const BRANCHES: Record<Branch, { file: string; id: string | null }> = {
   dev: { file: ".dev.vars", id: null },
-  "step-06": { file: "db/.env.step-06", id: null },
+  "step-06": { file: "db/.env.step-06", id: "br-holy-wind-bgiwfj39" },
 };
 
 export function isBranch(value: unknown): value is Branch {
