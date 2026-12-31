@@ -1,24 +1,37 @@
-import { connectDirect, isBranch } from "./connect.ts";
-import { allowLogin, CONNECTOR, inspectRole, setThrowawayPassword } from "./role.ts";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { connectDirect, connectionStringFor, isBranch } from "./connect.ts";
+import { allowLogin, CONNECTOR, connectorAddress, hyperdriveRequest, inspectRole, setNewPassword, withEnvLine } from "./role.ts";
 
 // Usage, after the migrations have run on a branch:
-//   npm run db:role -- dev prepare    then reset the role's password in the Neon console
-//   npm run db:role -- dev enable     then the role can sign in with that new password
+//   npm run db:role -- dev password   gives the role a new password, saved for the server but never shown
+//   npm run db:role -- dev enable     lets the role sign in, if its rights are right
 //   npm run db:role -- dev check      only looks
 const [branch, action] = process.argv.slice(2);
+const ROOT = join(import.meta.dirname, "..");
 
 try {
-  if (!isBranch(branch) || !["prepare", "enable", "check"].includes(action ?? "")) {
-    throw new Error("Say which branch and what to do: npm run db:role -- dev prepare   (or enable, or check)");
+  if (!isBranch(branch) || !["password", "enable", "check"].includes(action ?? "")) {
+    throw new Error("Say which branch and what to do: npm run db:role -- dev password   (or enable, or check)");
   }
   const client = await connectDirect(branch);
   try {
-    if (action === "prepare") {
+    if (action === "password") {
       const { canLogin } = await inspectRole(client);
-      // On a role in use, this would lock the server out.
-      if (canLogin) throw new Error(`${CONNECTOR} is already in use on ${branch}. Reset its password in the Neon console instead.`);
-      await setThrowawayPassword(client);
-      console.log(`Ready. In the Neon console, choose the ${branch} branch, open Roles, and reset the password of ${CONNECTOR}.`);
+      // Hyperdrive holds the live password, so changing only one of the two locks the server out.
+      if (branch === "step-06" && canLogin) throw new Error(`${CONNECTOR} is in use on ${branch}, so its password wasn't changed.`);
+      const owner = await connectionStringFor(branch);
+      const password = await setNewPassword(client);
+      if (branch === "dev") {
+        const file = join(ROOT, ".env");
+        const text = await readFile(file, "utf8").catch(() => "");
+        const name = "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE";
+        await writeFile(file, withEnvLine(text, name, connectorAddress(owner, password)));
+        console.log("New password set, and saved in .env.");
+      } else {
+        await writeFile(join(ROOT, "hyperdrive.json"), hyperdriveRequest(owner, password));
+        console.log("New password set, and saved in hyperdrive.json. Delete that file once Hyperdrive is created.");
+      }
     }
     if (action === "enable") await allowLogin(client);
     const { canLogin, problems } = await inspectRole(client);

@@ -1,6 +1,6 @@
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { allowLogin, CONNECTOR, inspectRole, setThrowawayPassword } from "../../db/role.ts";
+import { allowLogin, CONNECTOR, connectorAddress, hyperdriveRequest, inspectRole, setNewPassword, withEnvLine } from "../../db/role.ts";
 import { DEMO_COMPANY } from "../../db/seed.ts";
 import { createMigratedDatabase, type OwnDatabase } from "./database.ts";
 
@@ -127,15 +127,33 @@ describe("setting the role up on a branch", () => {
 
   it("keeps it signed out until it is allowed in", async () => {
     await owner.query(`CREATE ROLE ${role} NOLOGIN NOBYPASSRLS`);
-    await setThrowawayPassword(owner, role);
-    // Stands in for the reset in the Neon console.
-    await owner.query(`ALTER ROLE ${role} PASSWORD 'from-the-console'`);
+    const password = await setNewPassword(owner, role);
+    expect(password).toMatch(/^[\w-]{40,}$/);
     const signIn = async () => {
-      const client = await database.connect({ user: role, password: "from-the-console" });
+      const client = await database.connect({ user: role, password });
       await client.end();
     };
     await expect(signIn()).rejects.toMatchObject({ code: "28000" });
     await allowLogin(owner, role, {});
     await expect(signIn()).resolves.toBeUndefined();
+  });
+
+  const OWNER = "postgresql://neondb_owner:owner-pw@ep-example.neon.tech/neondb?sslmode=require";
+
+  it("saves the connector's address, and never the owner's password", () => {
+    const address = connectorAddress(OWNER, "new-pw_1");
+    expect(address).toBe("postgresql://stockroom_connector:new-pw_1@ep-example.neon.tech/neondb?sslmode=require");
+    expect(withEnvLine("# mine\r\nOTHER=1\r\nNAME=old\r\n", "NAME", address)).toBe(`# mine\nOTHER=1\nNAME="${address}"\n`);
+    expect(withEnvLine("", "NAME", "x")).toBe('NAME="x"\n');
+  });
+
+  it("asks Hyperdrive for the connector role, with caching off", () => {
+    const request = hyperdriveRequest(OWNER, "new-pw_1");
+    expect(request).not.toContain("owner");
+    expect(JSON.parse(request)).toEqual({
+      name: "learn-mcp-step-06",
+      origin: { scheme: "postgres", host: "ep-example.neon.tech", port: 5432, database: "neondb", user: CONNECTOR, password: "new-pw_1" },
+      caching: { disabled: true },
+    });
   });
 });

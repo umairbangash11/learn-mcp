@@ -68,13 +68,38 @@ export async function inspectRole(client: Client, role = CONNECTOR, grants = CON
 }
 
 /**
- * Gives the role a random password that nobody ever sees. Neon only resets the
- * password of a role that has one, and a password written in SQL is kept in
- * Neon's query statistics, so the real one has to come from Neon's own reset.
+ * Gives the role a new random password and returns it, so that the caller can save
+ * it in a file git ignores. Never print it. Neon keeps recent SQL in its query
+ * statistics, this password included, but only the owner can read those, and the
+ * owner can replace the password anyway.
  */
-export async function setThrowawayPassword(client: Client, role = CONNECTOR): Promise<void> {
-  const password = `${randomBytes(32).toString("base64url")}-Aa1!`;
+export async function setNewPassword(client: Client, role = CONNECTOR): Promise<string> {
+  // Only letters, digits, - and _, which mean nothing special in an address, JSON or a terminal.
+  const password = `${randomBytes(32).toString("base64url")}-Aa1_`;
   await client.query(`ALTER ROLE ${escapeIdentifier(role)} WITH PASSWORD ${escapeLiteral(password)}`);
+  return password;
+}
+
+/** The owner's address of a branch, turned into the connector's. */
+export function connectorAddress(ownerAddress: string, password: string): string {
+  const address = new URL(ownerAddress);
+  address.username = CONNECTOR;
+  address.password = password;
+  return address.href;
+}
+
+/** Sets one NAME=value line in the text of an env file, and leaves every other line alone. */
+export function withEnvLine(text: string, name: string, value: string): string {
+  const others = text.split(/\r?\n/).filter((line) => !line.startsWith(`${name}=`));
+  while (others.at(-1) === "") others.pop();
+  return [...others, `${name}="${value}"`, ""].join("\n");
+}
+
+/** What `cf hyperdrive create` needs. Caching is off because the cache can't see which company a query ran for. */
+export function hyperdriveRequest(ownerAddress: string, password: string): string {
+  const { hostname, port, pathname } = new URL(ownerAddress);
+  const origin = { scheme: "postgres", host: hostname, port: Number(port || 5432), database: pathname.slice(1), user: CONNECTOR, password };
+  return `${JSON.stringify({ name: "learn-mcp-step-06", origin, caching: { disabled: true } }, null, 2)}\n`;
 }
 
 /** Lets the role sign in, but only once it has exactly the rights it should have. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBranchId, connectDirect, parseConnectionString } from "../../db/connect.ts";
+import { checkBranchId, parseConnectionString } from "../../db/connect.ts";
 
 const parse = (text: string) => parseConnectionString(text, "db/.env.dev");
 
@@ -49,16 +49,12 @@ describe("checkBranchId", () => {
     }
   });
 
-  it("knows step 06's own branch", () => {
+  it("knows step 06's own branches", () => {
+    expect(() => checkBranchId("dev", "br-sparkling-feather-bgxzjbpq")).not.toThrow();
     expect(() => checkBranchId("step-06", "br-holy-wind-bgiwfj39")).not.toThrow();
   });
 
   it("refuses a branch whose ID isn't confirmed", () => {
     expect(() => checkBranchId("dev", DEV, null)).toThrow("no confirmed ID yet");
-  });
-
-  // Replace this test when the dev branch's ID is filled in.
-  it("doesn't connect to dev until its ID is filled in", async () => {
-    await expect(connectDirect("dev")).rejects.toThrow("no confirmed ID yet");
   });
 });
