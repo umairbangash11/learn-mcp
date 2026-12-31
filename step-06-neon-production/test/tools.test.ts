@@ -178,10 +178,10 @@ describe("describe_schema", () => {
 describe("when Neon is down", () => {
   it("gives a clear tool error, with no connection details in the reply or the log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const real = env.DATABASE_URL;
-    const broken = new URL(real);
+    const real = env.HYPERDRIVE;
+    const broken = new URL(real.connectionString);
     broken.port = "1";
-    env.DATABASE_URL = broken.href;
+    env.HYPERDRIVE = { connectionString: broken.href } as Hyperdrive;
     try {
       for (const [name, args] of [
         ["describe_schema", {}],
@@ -193,7 +193,7 @@ describe("when Neon is down", () => {
         expect(result.content[0]?.text, name).toMatch(/the sales database didn't respond\. Try again in a moment\.$/);
       }
     } finally {
-      env.DATABASE_URL = real;
+      env.HYPERDRIVE = real;
     }
     expect(log).toHaveBeenCalledTimes(3);
     const logged = JSON.stringify(log.mock.calls.map((call) => call.map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : x))));

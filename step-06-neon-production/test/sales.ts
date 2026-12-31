@@ -7,9 +7,9 @@ export function officeOf(token: string): string {
   return claimsOf(token)[ORG_CLAIM] as string;
 }
 
-/** Writes test data as the database's owner. The server itself can only read. */
+/** Writes test data as the database's owner. The server itself signs in as the connector role. */
 export async function asOwner<T>(run: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ connectionString: env.DATABASE_URL });
+  const client = new Client({ connectionString: env.TEST_OWNER_URL });
   // Closing the socket makes pg report an error on Workers. A query that fails still throws.
   client.on("error", () => {});
   await client.connect();

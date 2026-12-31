@@ -5,7 +5,8 @@ import { migrate } from "../../db/migrate.ts";
 
 export interface OwnDatabase {
   client: Client;
-  connect(): Promise<Client>;
+  /** Another connection, as the owner or as the given role. */
+  connect(as?: { user: string; password: string }): Promise<Client>;
   drop(): Promise<void>;
 }
 
@@ -30,7 +31,11 @@ export async function createDatabase(): Promise<OwnDatabase> {
   const client = await connectTo(url);
   return {
     client,
-    connect: () => connectTo(url),
+    connect: (as) => {
+      const address = new URL(url);
+      if (as) [address.username, address.password] = [as.user, as.password];
+      return connectTo(address);
+    },
     drop: async () => {
       await client.end();
       await onServer(`DROP DATABASE ${name}`);

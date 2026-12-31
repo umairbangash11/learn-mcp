@@ -30,9 +30,14 @@ export default defineConfig({
 			// .dev.vars (which git ignores) for `cf dev`. Never written here.
 			BETTER_AUTH_SECRET: bindings.secret(),
 			BETTER_AUTH_URL: bindings.secret(),
-			// The Neon connection string: the dev branch in .dev.vars, and the step-06
-			// branch when deployed. Business data lives there, never in D1.
-			DATABASE_URL: bindings.secret(),
+			// The way to the sales in Neon. Hyperdrive holds the step-06 branch's address
+			// and the connector role's password, so this Worker has neither. Its query
+			// caching is off: the cache can't see which company a query ran for.
+			// `cf dev` uses the dev branch instead, from .env (see .env.example).
+			HYPERDRIVE: bindings.hyperdrive({
+				// Not made yet: replace with the ID that `cf hyperdrive create` prints.
+				id: "00000000000000000000000000000000",
+			}),
 		},
 	},
 });

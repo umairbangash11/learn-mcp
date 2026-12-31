@@ -30,6 +30,10 @@ describe("readDatabase, from inside the Workers runtime", () => {
     expect(log.mock.calls).toEqual([]);
   });
 
+  it("signs in as the limited role, never as the owner", async () => {
+    expect(await readDatabase((query) => query("SELECT current_user AS name"))).toEqual([{ name: "stockroom_connector" }]);
+  });
+
   it("refuses to write", async () => {
     // 25006 is Postgres's code for a write in a read-only transaction.
     expect(await failure(readDatabase((query) => query("CREATE TABLE oops (id int)")))).toBe(
@@ -75,9 +79,9 @@ describe("readDatabase, from inside the Workers runtime", () => {
 
   it("never puts the address, user or password in an error or a log", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const wrongPassword = new URL(env.DATABASE_URL);
+    const wrongPassword = new URL(env.HYPERDRIVE.connectionString);
     wrongPassword.password = "wrong-password";
-    const nobodyListening = new URL(env.DATABASE_URL);
+    const nobodyListening = new URL(env.HYPERDRIVE.connectionString);
     nobodyListening.port = "1";
 
     for (const url of [wrongPassword, nobodyListening]) {

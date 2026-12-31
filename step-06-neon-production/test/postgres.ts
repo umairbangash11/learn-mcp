@@ -3,7 +3,7 @@ import { chmodSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client } from "pg";
+import { Client, escapeLiteral } from "pg";
 import { migrate } from "../db/migrate.ts";
 
 /*
@@ -76,6 +76,8 @@ export default async function setup() {
     const client = new Client({ connectionString: url.href });
     await client.connect();
     await migrate(client, join(import.meta.dirname, "../db/migrations"));
+    // What `npm run db:role` and Neon's password reset do on a real branch.
+    await client.query(`ALTER ROLE stockroom_connector LOGIN PASSWORD ${escapeLiteral(process.env.TEST_CONNECTOR_PASSWORD ?? "")}`);
     await client.end();
   } catch (error) {
     const log = await readFile(logFile, "utf8").catch(() => "");

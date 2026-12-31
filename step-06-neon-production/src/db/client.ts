@@ -4,7 +4,7 @@ import { Client } from "pg";
 /** All a query function gets: it can run SQL with parameters, and nothing else. */
 export type Query = <Row extends object>(sql: string, params?: unknown[]) => Promise<Row[]>;
 
-/** Neon pauses an idle database, and waking it takes a moment, so allow for that. */
+/** Hyperdrive answers quickly, but Neon pauses an idle database, and waking it takes a moment. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
 /**
@@ -12,13 +12,17 @@ const CONNECT_TIMEOUT_MS = 10_000;
  * connection. Every tool that reads business data goes through here.
  *
  * - A new Client each time: on Workers, a connection opened by one request
- *   can't be used by another, so there is nothing safe to share.
+ *   can't be used by another. That is cheap, because it only reaches Hyperdrive,
+ *   which keeps the real connections to Neon open and lends one per transaction.
+ * - One transaction: Hyperdrive may use another connection for the next one, so
+ *   a setting must be made with SET LOCAL, inside the transaction that needs it.
+ * - A limited role: the address signs in as stockroom_connector, never the owner.
  * - READ ONLY: Postgres itself refuses a write, even if a query has a bug.
  * - statement_timeout: a slow query is stopped instead of hanging the tool.
  */
 export async function readDatabase<T>(
   run: (query: Query) => Promise<T>,
-  connectionString: string = env.DATABASE_URL,
+  connectionString: string = env.HYPERDRIVE.connectionString,
 ): Promise<T> {
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   // Without a listener, a dropped connection is an unhandled error that crashes the request.

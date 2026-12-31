@@ -1,12 +1,17 @@
 import { expect, it } from "vitest";
+import { BRANCH_IDS } from "../../db/branches";
 import { readDatabase } from "../../src/db/client";
 
 // Not part of `npm test`. Run it with `npm run db:check`: it uses the address in
-// .dev.vars, from inside the Workers runtime, and only reads.
-it("reaches the Neon dev branch, which runs Postgres 18", async () => {
+// .env, from inside the Workers runtime, and only reads.
+it("reaches the Neon dev branch as the connector role, which can't skip row-level security", async () => {
+  expect(BRANCH_IDS.dev, "add the dev branch's ID to db/branches.ts").toBeTruthy();
   const [row] = await readDatabase((query) =>
-    query<{ one: number; version: string }>("SELECT 1 AS one, current_setting('server_version') AS version"),
+    query<{ version: string; branch: string; role: string; bypass: boolean }>(
+      `SELECT current_setting('server_version') AS version, current_setting('neon.branch_id', true) AS branch,
+         rolname AS role, rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user`,
+    ),
   );
-  expect(row?.one).toBe(1);
   expect(row?.version).toMatch(/^18\./);
+  expect(row).toMatchObject({ branch: BRANCH_IDS.dev, role: "stockroom_connector", bypass: false });
 });

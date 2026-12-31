@@ -11,6 +11,7 @@
     "db:check": "vitest run --mode dev-branch",
     "db:seed": "node db/run-seed.ts",
     "db:show": "node db/show-demo.ts",
+    "db:role": "node db/run-role.ts",
     "db:migrate": "node db/run-migrations.ts",
     "auth:generate": "auth generate --config src/auth/cli.ts --yes --output migrations/0001_better_auth.sql"
   },
