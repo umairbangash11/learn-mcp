@@ -35,8 +35,7 @@ export default defineConfig({
 			// caching is off: the cache can't see which company a query ran for.
 			// `cf dev` uses the dev branch instead, from .env (see .env.example).
 			HYPERDRIVE: bindings.hyperdrive({
-				// Not made yet: replace with the ID that `cf hyperdrive create` prints.
-				id: "00000000000000000000000000000000",
+				id: "42921a0b617b40d5831442870e23a8c3",
 			}),
 		},
 	},
