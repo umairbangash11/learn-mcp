@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { writeDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import { recordOrder } from "../sales/new-order";
 import { isToolError, toolError, withStorage } from "./errors";
 
@@ -69,7 +69,10 @@ export function registerCreateOrder(server: McpServer, caller: Caller): void {
         caller,
         // The connection may have been lost just after saving, so don't claim that nothing was saved.
         "Couldn't confirm that the order was recorded, because the sales database didn't respond. Call create_order again in a moment with the same request_id and the same details: it can't be recorded twice.",
-        () => writeDatabase((query) => recordOrder(query, caller.orgId, { requestId: request_id, customer, date: order_date, lines })),
+        () =>
+          forTenant(caller, (query) => recordOrder(query, caller.orgId, { requestId: request_id, customer, date: order_date, lines }), {
+            write: true,
+          }),
       );
       if (isToolError(outcome)) return outcome;
       if ("problem" in outcome) return toolError(outcome.problem);

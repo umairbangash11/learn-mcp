@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ORG_CLAIM } from "../src/auth/create-auth";
-import { writeDatabase } from "../src/db/client";
+import { forTenant } from "../src/db/client";
 import { callToolOk, rpc } from "./mcp";
 import { claimsOf, connectAs, signedLike } from "./oauth";
 import { asOwner, loadTinyCompany, officeOf } from "./sales";
@@ -164,10 +164,10 @@ describe("all or nothing", () => {
   });
 
   it("never reports success when a failed query was ignored", async () => {
-    const run = writeDatabase(async (query) => {
+    const run = forTenant({ orgId: "nobody" }, async (query) => {
       await query("SELECT 1 / 0").catch(() => {});
       return "saved";
-    });
+    }, { write: true });
     await expect(run).rejects.toThrow("rolled back, so nothing was saved");
   });
 

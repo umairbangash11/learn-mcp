@@ -1,4 +1,5 @@
 import type { Client } from "pg";
+import { setCompany } from "./company.ts";
 
 /** The made-up company the migrations load. Nobody can sign in to it. */
 export const DEMO_COMPANY = "demo-mn-regnskap";
@@ -19,6 +20,9 @@ const TABLES: [table: string, columns: string][] = [
 /**
  * Copies the demo company's sales into one office, all or nothing. The numbers
  * used as keys can stay the same, because every key also holds the company.
+ *
+ * A transaction can only see one company at a time, so each table is read as the
+ * demo company and then written as the office.
  * Returns how many rows each table got.
  */
 export async function seedCompany(client: Client, orgId: string): Promise<Record<string, number>> {
@@ -29,6 +33,7 @@ export async function seedCompany(client: Client, orgId: string): Promise<Record
   try {
     // One seed at a time for this office, so two runs can't both find it empty.
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [orgId]);
+    await setCompany(client, orgId);
     const { rows } = await client.query<{ used: boolean }>(
       `SELECT EXISTS (SELECT 1 FROM customers WHERE org_id = $1)
            OR EXISTS (SELECT 1 FROM categories WHERE org_id = $1)
@@ -40,9 +45,15 @@ export async function seedCompany(client: Client, orgId: string): Promise<Record
     const copied: Record<string, number> = {};
     for (const [table, columns] of TABLES) {
       // The table and column names are the constants above. Only the companies are values.
+      await setCompany(client, DEMO_COMPANY);
+      const { rows: demo } = await client.query<{ all: string }>(
+        `SELECT coalesce(json_agg(t), '[]')::text AS all FROM (SELECT ${columns} FROM ${table} WHERE org_id = $1) AS t`,
+        [DEMO_COMPANY],
+      );
+      await setCompany(client, orgId);
       const { rowCount } = await client.query(
-        `INSERT INTO ${table} (org_id, ${columns}) SELECT $1, ${columns} FROM ${table} WHERE org_id = $2`,
-        [orgId, DEMO_COMPANY],
+        `INSERT INTO ${table} (org_id, ${columns}) SELECT $1, ${columns} FROM json_populate_recordset(NULL::${table}, $2::json)`,
+        [orgId, demo[0]?.all],
       );
       copied[table] = rowCount ?? 0;
     }

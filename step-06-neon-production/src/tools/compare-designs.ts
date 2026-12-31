@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { readDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import type { Row } from "../sales/questions";
 import {
   CLIENTS_WITH_SEVERAL_CITIES,
@@ -74,7 +74,7 @@ export function registerCompareDesigns(server: McpServer, caller: Caller): void 
     },
     async ({ question }) => {
       const found = await withStorage("compare_designs", caller, databaseUnavailable("compare the two designs"), () =>
-        readDatabase(async (query) => {
+        forTenant(caller, async (query) => {
           const company = [caller.orgId];
           const [facts] = await query<Facts>(SPREADSHEET_FACTS, company);
           return {

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { readDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import { readSchema } from "../sales/schema";
 import { databaseUnavailable, isToolError, withStorage } from "./errors";
 
@@ -40,7 +40,7 @@ export function registerDescribeSchema(server: McpServer, caller: Caller): void 
     },
     async () => {
       const tables = await withStorage("describe_schema", caller, databaseUnavailable("read the database design"), () =>
-        readDatabase((query) => readSchema(query, caller.orgId)),
+        forTenant(caller, (query) => readSchema(query, caller.orgId)),
       );
       if (isToolError(tables)) return tables;
 

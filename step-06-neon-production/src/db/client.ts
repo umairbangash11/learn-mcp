@@ -7,36 +7,39 @@ export type Query = <Row extends object>(sql: string, params?: unknown[]) => Pro
 /** Hyperdrive answers quickly, but Neon pauses an idle database, and waking it takes a moment. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
+/** Whose rows a transaction is about. A tool passes its caller, whose company comes from the verified token. */
+export interface Tenant {
+  readonly orgId: string;
+}
+
+interface Options {
+  /** Lets `run` write. Without it, Postgres refuses every write, even if a query has a bug. */
+  write?: boolean;
+  /** Only for tests. */
+  connectionString?: string;
+}
+
 /**
- * Runs `run` against Neon in one read-only transaction, then closes the
- * connection. Every tool that only reads business data goes through here.
+ * The only way to the business data: runs `run` in one transaction that belongs to
+ * one company, then closes the connection. What it writes is saved together when it
+ * returns. If it throws, or the connection is lost, nothing is saved at all.
  *
+ * - The company is set first, for this transaction only (the `true` in set_config).
+ *   Every table's row-level security policy compares org_id with it, so Postgres
+ *   hides the other companies' rows even if a query forgets its own filter. With
+ *   `false`, the company would stay on Hyperdrive's connection for the next caller.
  * - A new Client each time: on Workers, a connection opened by one request
  *   can't be used by another. That is cheap, because it only reaches Hyperdrive,
  *   which keeps the real connections to Neon open and lends one per transaction.
- * - One transaction: Hyperdrive may use another connection for the next one, so
- *   a setting must be made with SET LOCAL, inside the transaction that needs it.
  * - A limited role: the address signs in as stockroom_connector, never the owner.
- * - READ ONLY: Postgres itself refuses a write, even if a query has a bug.
  * - statement_timeout: a slow query is stopped instead of hanging the tool.
  */
-export function readDatabase<T>(run: (query: Query) => Promise<T>, connectionString?: string): Promise<T> {
-  return inTransaction("BEGIN READ ONLY", run, connectionString);
-}
-
-/**
- * The same, but `run` may write. Everything it writes is saved together when it
- * returns. If it throws, or the connection is lost, nothing is saved at all.
- */
-export function writeDatabase<T>(run: (query: Query) => Promise<T>, connectionString?: string): Promise<T> {
-  return inTransaction("BEGIN", run, connectionString);
-}
-
-async function inTransaction<T>(
-  begin: "BEGIN" | "BEGIN READ ONLY",
+export async function forTenant<T>(
+  { orgId }: Tenant,
   run: (query: Query) => Promise<T>,
-  connectionString: string = env.HYPERDRIVE.connectionString,
+  { write = false, connectionString = env.HYPERDRIVE.connectionString }: Options = {},
 ): Promise<T> {
+  if (!orgId) throw new Error("No company, so no database access.");
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
   // Without a listener, a dropped connection is an unhandled error that crashes the request.
   // On Workers, pg also reports one when we close the connection ourselves: that is no news.
@@ -50,7 +53,8 @@ async function inTransaction<T>(
       throw describeDatabaseError("connection failed", error);
     });
     try {
-      await client.query(`${begin}; SET LOCAL statement_timeout = '10s'`);
+      await client.query(write ? "BEGIN" : "BEGIN READ ONLY");
+      await client.query("SELECT set_config('app.tenant_id', $1, true), set_config('statement_timeout', '10s', true)", [orgId]);
       const result = await run(async <Row extends object>(sql: string, params: unknown[] = []) => {
         return (await client.query<Row>(sql, params)).rows;
       });

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { readDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import { dataPeriodOutput, datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import type { Row } from "../sales/questions";
 import { SUMMARIES, SUMMARY_GROUPS, TOTAL } from "../sales/summaries";
@@ -50,7 +50,7 @@ export function registerGetSalesSummary(server: McpServer, caller: Caller): void
 
       const period = [caller.orgId, from ?? null, to ?? null];
       const found = await withStorage("get_sales_summary", caller, databaseUnavailable("add up the sales"), () =>
-        readDatabase(async (query) => ({
+        forTenant(caller, async (query) => ({
           // One extra row tells us whether there are more.
           rows: await query<Row>(SUMMARIES[group_by].sql, [...period, limit + 1]),
           total: (await query<{ orders: number; revenue: number }>(TOTAL, period))[0] ?? { orders: 0, revenue: 0 },

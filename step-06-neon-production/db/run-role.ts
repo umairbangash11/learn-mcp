@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { connectDirect, connectionStringFor, isBranch } from "./connect.ts";
+import { inspectIsolation } from "./isolation.ts";
 import { allowLogin, CONNECTOR, connectorAddress, hyperdriveRequest, inspectRole, setNewPassword, withEnvLine } from "./role.ts";
 
 // Usage, after the migrations have run on a branch:
@@ -37,7 +38,9 @@ try {
     const { canLogin, problems } = await inspectRole(client);
     console.log(`${CONNECTOR} on ${branch}: ${canLogin ? "can sign in" : "can't sign in yet"}.`);
     console.log(problems.length ? `Problems:\n- ${problems.join("\n- ")}` : "It has exactly the rights it should have, and no BYPASSRLS.");
-    if (problems.length) process.exitCode = 1;
+    const gaps = await inspectIsolation(client);
+    console.log(gaps.length ? `Row-level security has gaps:\n- ${gaps.join("\n- ")}` : "Row-level security is forced on every table with an org_id.");
+    if (problems.length || gaps.length) process.exitCode = 1;
   } finally {
     await client.end();
   }

@@ -1,4 +1,6 @@
 import type { Client } from "pg";
+import { setCompany } from "./company.ts";
+import { DEMO_COMPANY } from "./seed.ts";
 
 /*
  * Runs a list of explained SQL statements and shows what each one returns. It
@@ -28,6 +30,7 @@ export async function runDemo(client: Client, demo: Demo): Promise<Record<string
   const shown: Record<string, Outcome[]> = {};
   await client.query("BEGIN");
   try {
+    await setCompany(client, DEMO_COMPANY);
     for (const [title, steps] of Object.entries(demo)) {
       const outcomes: Outcome[] = [];
       for (const { say, sql, fails } of steps) {

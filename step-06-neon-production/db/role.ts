@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { type Client, escapeIdentifier, escapeLiteral } from "pg";
+import { findWaysAround } from "./isolation.ts";
 
 /** The role the server connects as. db/migrations/005_connector_role.sql creates it. */
 export const CONNECTOR = "stockroom_connector";
@@ -64,6 +65,7 @@ export async function inspectRole(client: Client, role = CONNECTOR, grants = CON
     const can = actual.get(name) ?? "nothing";
     if (can !== should) problems.push(`${name}: ${role} has ${can}, but should have ${should}.`);
   }
+  problems.push(...(await findWaysAround(client, role)));
   return { canLogin, problems };
 }
 

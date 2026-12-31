@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { readDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import { type OrderFilters, packCursor, readOrders, unpackCursor } from "../sales/orders";
 import { datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import { databaseUnavailable, isToolError, toolError, withStorage } from "./errors";
@@ -73,7 +73,7 @@ export function registerListOrders(server: McpServer, caller: Caller): void {
       }
 
       const found = await withStorage("list_orders", caller, databaseUnavailable("list the orders"), () =>
-        readDatabase(async (query) => {
+        forTenant(caller, async (query) => {
           const page = await readOrders(query, caller.orgId, filters, after, limit);
           return { ...page, period: page.orders.length ? null : await readDataPeriod(query, caller.orgId) };
         }),

@@ -25,7 +25,7 @@ export type Outcome =
 const same = (column: string, value: string) => `lower(${column} COLLATE pg_c_utf8) = lower(${value} COLLATE pg_c_utf8)`;
 
 /**
- * Records one order. Call it inside writeDatabase, so that the order and its
+ * Records one order. Call it inside forTenant with write: true, so that the order and its
  * lines are saved together. Everything is checked before the first INSERT.
  */
 export async function recordOrder(query: Query, orgId: string, order: NewOrder): Promise<Outcome> {

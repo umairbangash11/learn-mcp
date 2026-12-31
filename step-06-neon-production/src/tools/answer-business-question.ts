@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
-import { readDatabase } from "../db/client";
+import { forTenant } from "../db/client";
 import { dataPeriodOutput, datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import { QUESTION_NAMES, QUESTIONS, type Row } from "../sales/questions";
 import { databaseUnavailable, isToolError, withStorage } from "./errors";
@@ -47,7 +47,7 @@ export function registerAnswerBusinessQuestion(server: McpServer, caller: Caller
       const { sql, defaultLimit } = QUESTIONS[question];
       const wanted = limit ?? defaultLimit;
       const answer = await withStorage("answer_business_question", caller, databaseUnavailable("answer the question"), () =>
-        readDatabase(async (query) => ({
+        forTenant(caller, async (query) => ({
           data: await readDataPeriod(query, caller.orgId),
           // One extra row tells us whether there are more.
           rows: await query<Row>(sql, [caller.orgId, from ?? null, to ?? null, wanted + 1]),
