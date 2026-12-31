@@ -9,7 +9,7 @@ const CONNECT_TIMEOUT_MS = 10_000;
 
 /**
  * Runs `run` against Neon in one read-only transaction, then closes the
- * connection. Every tool that reads business data goes through here.
+ * connection. Every tool that only reads business data goes through here.
  *
  * - A new Client each time: on Workers, a connection opened by one request
  *   can't be used by another. That is cheap, because it only reaches Hyperdrive,
@@ -20,7 +20,20 @@ const CONNECT_TIMEOUT_MS = 10_000;
  * - READ ONLY: Postgres itself refuses a write, even if a query has a bug.
  * - statement_timeout: a slow query is stopped instead of hanging the tool.
  */
-export async function readDatabase<T>(
+export function readDatabase<T>(run: (query: Query) => Promise<T>, connectionString?: string): Promise<T> {
+  return inTransaction("BEGIN READ ONLY", run, connectionString);
+}
+
+/**
+ * The same, but `run` may write. Everything it writes is saved together when it
+ * returns. If it throws, or the connection is lost, nothing is saved at all.
+ */
+export function writeDatabase<T>(run: (query: Query) => Promise<T>, connectionString?: string): Promise<T> {
+  return inTransaction("BEGIN", run, connectionString);
+}
+
+async function inTransaction<T>(
+  begin: "BEGIN" | "BEGIN READ ONLY",
   run: (query: Query) => Promise<T>,
   connectionString: string = env.HYPERDRIVE.connectionString,
 ): Promise<T> {
@@ -37,13 +50,17 @@ export async function readDatabase<T>(
       throw describeDatabaseError("connection failed", error);
     });
     try {
-      await client.query("BEGIN READ ONLY; SET LOCAL statement_timeout = '10s'");
+      await client.query(`${begin}; SET LOCAL statement_timeout = '10s'`);
       const result = await run(async <Row extends object>(sql: string, params: unknown[] = []) => {
         return (await client.query<Row>(sql, params)).rows;
       });
-      await client.query("COMMIT");
+      // After a failed query that `run` ignored, Postgres answers COMMIT with ROLLBACK, and no error.
+      const { command } = await client.query("COMMIT");
+      if (command !== "COMMIT") throw new Error("The transaction was rolled back, so nothing was saved.");
       return result;
     } catch (error) {
+      // Undo at once, rather than when Hyperdrive notices that we left.
+      await client.query("ROLLBACK").catch(() => {});
       throw describeDatabaseError("query failed", error);
     }
   } finally {

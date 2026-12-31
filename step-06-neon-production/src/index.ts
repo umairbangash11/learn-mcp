@@ -9,6 +9,7 @@ import { refuseHttp } from "./https";
 import { findPage, servePage } from "./pages";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompareDesigns } from "./tools/compare-designs";
+import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
@@ -26,8 +27,9 @@ import { registerListOrders } from "./tools/list-orders";
 function createServer(caller: Caller): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-06", version: "1.0.0" });
 
-  // Every tool only reads, and only the caller's own company.
+  // Every tool works in the caller's own company only, and only create_order writes.
   registerDescribeSchema(server, caller);
+  registerCreateOrder(server, caller);
   registerListOrders(server, caller);
   registerGetSalesSummary(server, caller);
   registerAnswerBusinessQuestion(server, caller);

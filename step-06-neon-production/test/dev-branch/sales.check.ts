@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { readDatabase } from "../../src/db/client";
+import { readDatabase, writeDatabase } from "../../src/db/client";
+import { recordOrder } from "../../src/sales/new-order";
 import { readOrders } from "../../src/sales/orders";
 import { SUMMARIES, SUMMARY_GROUPS, TOTAL } from "../../src/sales/summaries";
 
@@ -41,4 +42,22 @@ it("adds up to the same total however it is grouped", async () => {
       expect(rows.reduce((sum, r) => sum + r.revenue, 0), group).toBe(1_305_395);
     }
   });
+});
+
+it("can record an order as the connector role, and undoes it again", async () => {
+  const requestId = crypto.randomUUID();
+  const undo = new Error("undone on purpose");
+  let outcome;
+  await expect(
+    writeDatabase(async (query) => {
+      const [customer] = await query<{ email: string }>("SELECT email FROM customers WHERE org_id = $1 LIMIT 1", [DEMO]);
+      const products = await query<{ name: string }>("SELECT name FROM products WHERE org_id = $1 LIMIT 2", [DEMO]);
+      outcome = await recordOrder(query, DEMO, {
+        requestId, customer: customer?.email ?? "", date: "2026-12-31", lines: products.map((p) => ({ product: p.name, quantity: 1 })),
+      });
+      throw undo;
+    }),
+  ).rejects.toBe(undo);
+  expect(outcome).toMatchObject({ order: { order_number: expect.stringMatching(/^MN-\d+$/) }, alreadyRecorded: false });
+  expect(await readDatabase((query) => query("SELECT 1 FROM orders WHERE request_id = $1", [requestId]))).toEqual([]);
 });

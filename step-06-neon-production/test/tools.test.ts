@@ -15,7 +15,7 @@ afterEach(() => vi.restoreAllMocks());
 const ask = async (args: Record<string, unknown>) => callToolOk("answer_business_question", args, token);
 
 describe("the tool list", () => {
-  it("has only read-only tools, and none takes a company, a user or SQL", async () => {
+  it("has one tool that writes, and none takes a company, a user or SQL", async () => {
     interface Tool {
       name: string;
       annotations: Record<string, boolean>;
@@ -25,6 +25,7 @@ describe("the tool list", () => {
     const inputs = Object.fromEntries((result?.tools ?? []).map((t) => [t.name, Object.keys(t.inputSchema.properties ?? {})]));
     expect(inputs).toEqual({
       describe_schema: [],
+      create_order: ["request_id", "customer", "order_date", "lines"],
       list_orders: ["from", "to", "customer", "product", "limit", "cursor"],
       get_sales_summary: ["group_by", "from", "to", "limit"],
       answer_business_question: ["question", "from", "to", "limit"],
@@ -32,7 +33,7 @@ describe("the tool list", () => {
       list_company_members: ["limit", "offset"],
     });
     for (const tool of result?.tools ?? []) {
-      expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: tool.name !== "create_order", destructiveHint: false });
     }
   });
 });
@@ -149,7 +150,7 @@ describe("describe_schema", () => {
       ["customers", 3], ["categories", 2], ["products", 3], ["orders", 4], ["order_items", 5], ["staging.flat_sales", 4],
     ]);
     const orders = tables.find((t) => t.name === "orders");
-    expect(orders?.columns.map((c) => c.name)).toEqual(["org_id", "order_id", "order_number", "customer_id", "order_date"]);
+    expect(orders?.columns.map((c) => c.name)).toEqual(["org_id", "order_id", "order_number", "customer_id", "order_date", "request_id"]);
     expect(orders?.rules).toContain("FOREIGN KEY (org_id, customer_id) REFERENCES customers(org_id, customer_id)");
     const all = JSON.stringify(result);
     for (const secret of ["Alfa", "example.com", "schema_migrations", officeOf(token)]) expect(all).not.toContain(secret);
