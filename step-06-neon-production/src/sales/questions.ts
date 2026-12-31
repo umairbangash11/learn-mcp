@@ -1,5 +1,6 @@
 /*
- * The ten questions answer_business_question can answer. The model picks a name;
+ * The questions answer_business_question can answer. Totals by month, service
+ * or client are in summaries.ts, and single orders in orders.ts. The model picks a name;
  * the SQL is written here and reviewed like any other code. Every value reaches
  * Postgres as a parameter:
  *   $1 the caller's company, from the verified token
@@ -15,7 +16,7 @@ export interface Question {
 }
 
 /** Every order line with its order, client, product and category, for one company and period. */
-const SALES = `
+export const SALES = `
 FROM order_items AS i
 JOIN orders     AS o ON o.org_id = i.org_id AND o.order_id = i.order_id
 JOIN customers  AS c ON c.org_id = o.org_id AND c.customer_id = o.customer_id
@@ -26,27 +27,9 @@ WHERE i.org_id = $1
   AND ($3::date IS NULL OR o.order_date <= $3::date)`;
 
 /** Added up exactly as numeric, then handed over as a plain number. */
-const REVENUE = "sum(i.quantity * i.unit_price)::float8";
+export const REVENUE = "sum(i.quantity * i.unit_price)::float8";
 
 export const QUESTIONS = {
-  monthly_revenue: {
-    asks: "Orders and revenue for each month.",
-    defaultLimit: 50,
-    sql: `SELECT to_char(o.order_date, 'YYYY-MM') AS month, count(DISTINCT o.order_id)::int AS orders, ${REVENUE} AS revenue ${SALES}
-GROUP BY month ORDER BY month LIMIT $4`,
-  },
-  top_products: {
-    asks: "Services that earned the most, with the quantity sold.",
-    defaultLimit: 10,
-    sql: `SELECT p.name AS product, g.name AS category, sum(i.quantity)::int AS quantity, ${REVENUE} AS revenue ${SALES}
-GROUP BY p.product_id, p.name, g.name ORDER BY revenue DESC, product LIMIT $4`,
-  },
-  best_customers: {
-    asks: "Clients who bought for the most money.",
-    defaultLimit: 10,
-    sql: `SELECT c.name AS customer, c.city, count(DISTINCT o.order_id)::int AS orders, ${REVENUE} AS revenue ${SALES}
-GROUP BY c.customer_id, c.name, c.city ORDER BY revenue DESC, customer LIMIT $4`,
-  },
   revenue_by_category: {
     asks: "Revenue for each service category, and its share of the total.",
     defaultLimit: 50,
@@ -101,12 +84,6 @@ FROM (
   GROUP BY p.product_id, p.name, i.unit_price
 ) AS sold_at
 WHERE prices > 1 ORDER BY product, first_sold LIMIT $4`,
-  },
-  latest_orders: {
-    asks: "The most recent orders, with the client and the total.",
-    defaultLimit: 10,
-    sql: `SELECT o.order_number, o.order_date::text, c.name AS customer, count(*)::int AS lines, ${REVENUE} AS total ${SALES}
-GROUP BY o.order_id, o.order_number, o.order_date, c.name ORDER BY o.order_date DESC, o.order_number DESC LIMIT $4`,
   },
 } as const satisfies Record<string, Question>;
 

@@ -2,12 +2,13 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Caller } from "../auth/caller";
 import { readDatabase } from "../db/client";
-import { QUESTIONS, type Row } from "../sales/questions";
+import type { Row } from "../sales/questions";
 import {
   CLIENTS_WITH_SEVERAL_CITIES,
   COMPARABLE_QUESTIONS,
   SPREADSHEET_FACTS,
   SPREADSHEET_QUESTIONS,
+  TABLE_QUESTIONS,
 } from "../sales/spreadsheet";
 import { databaseUnavailable, isToolError, withStorage } from "./errors";
 import { rowAsText, rowSchema } from "./rows";
@@ -79,7 +80,7 @@ export function registerCompareDesigns(server: McpServer, caller: Caller): void 
           return {
             facts,
             spreadsheet: await query<Row>(SPREADSHEET_QUESTIONS[question], company),
-            tables: await query<Row>(QUESTIONS[question].sql, [caller.orgId, null, null, 50]),
+            tables: await query<Row>(TABLE_QUESTIONS[question], [caller.orgId, null, null, 50]),
             severalCities: await query<{ customer: string; cities: string }>(CLIENTS_WITH_SEVERAL_CITIES, company),
             revenue: await query<{ total: number }>(
               "SELECT coalesce(sum(quantity * unit_price), 0)::float8 AS total FROM order_items WHERE org_id = $1",

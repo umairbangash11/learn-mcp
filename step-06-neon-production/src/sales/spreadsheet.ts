@@ -1,4 +1,5 @@
-import type { QuestionName } from "./questions";
+import { QUESTIONS } from "./questions";
+import { SUMMARIES } from "./summaries";
 
 /*
  * The same questions, asked of the old spreadsheet (staging.flat_sales). This is
@@ -10,16 +11,23 @@ const REVENUE = `coalesce(sum(CASE WHEN quantity ~ '^[0-9]+$' AND unit_price ~ '
 
 export const SPREADSHEET_QUESTIONS = {
   monthly_revenue: `SELECT to_char(order_date, 'YYYY-MM') AS month, count(DISTINCT order_number)::int AS orders, ${REVENUE} AS revenue
-FROM staging.flat_sales WHERE org_id = $1 GROUP BY month ORDER BY month LIMIT 50`,
+FROM staging.flat_sales WHERE org_id = $1 GROUP BY month ORDER BY month DESC LIMIT 50`,
   top_products: `SELECT product_name AS product, product_category AS category,
   coalesce(sum(CASE WHEN quantity ~ '^[0-9]+$' THEN quantity::int END), 0)::int AS quantity, ${REVENUE} AS revenue
 FROM staging.flat_sales WHERE org_id = $1 GROUP BY product_name, product_category ORDER BY revenue DESC, product LIMIT 50`,
   customers_by_city: `SELECT customer_city AS city, count(DISTINCT customer_email)::int AS customers, ${REVENUE} AS revenue
 FROM staging.flat_sales WHERE org_id = $1 GROUP BY customer_city ORDER BY customers DESC, city LIMIT 50`,
-} as const satisfies Partial<Record<QuestionName, string>>;
+} as const;
 
 export type ComparableQuestion = keyof typeof SPREADSHEET_QUESTIONS;
 export const COMPARABLE_QUESTIONS = Object.keys(SPREADSHEET_QUESTIONS) as [ComparableQuestion, ...ComparableQuestion[]];
+
+/** The same questions, asked of the normalized tables. $2 and $3 are the period, and $4 the number of rows. */
+export const TABLE_QUESTIONS: Record<ComparableQuestion, string> = {
+  monthly_revenue: SUMMARIES.month.sql,
+  top_products: SUMMARIES.product.sql,
+  customers_by_city: QUESTIONS.customers_by_city.sql,
+};
 
 /** Facts about the spreadsheet that explain the differences. */
 export const SPREADSHEET_FACTS = `SELECT

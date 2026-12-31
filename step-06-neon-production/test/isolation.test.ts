@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ORG_CLAIM } from "../src/auth/create-auth";
 import { QUESTION_NAMES } from "../src/sales/questions";
+import { SUMMARY_GROUPS } from "../src/sales/summaries";
 import { COMPARABLE_QUESTIONS } from "../src/sales/spreadsheet";
 import { callToolOk, type ToolResult } from "./mcp";
 import { claimsOf, connectAs, signedLike } from "./oauth";
@@ -55,6 +56,9 @@ const callName = (tool: string, args: Record<string, unknown>) => `${tool} ${JSO
 /** Every sales tool, with every question it knows. */
 const EVERY_CALL: [tool: string, args: Record<string, unknown>][] = [
   ["describe_schema", {}],
+  ["list_orders", {}],
+  ["list_orders", { customer: "a", product: "books", from: "2026-01-01" }],
+  ...SUMMARY_GROUPS.map((group_by): [string, Record<string, unknown>] => ["get_sales_summary", { group_by, limit: 50 }]),
   ...QUESTION_NAMES.map((question): [string, Record<string, unknown>] => ["answer_business_question", { question, limit: 50 }]),
   ...COMPARABLE_QUESTIONS.map((question): [string, Record<string, unknown>] => ["compare_designs", { question }]),
 ];
@@ -79,19 +83,21 @@ describe("sales belong to one office", () => {
       expect((none.structuredContent?.tables as { rows: number }[]).every((t) => t.rows === 0)).toBe(true);
     } else {
       expect(none.content[0]?.text).toMatch(/^This company has no/);
-      const { rows, differences } = none.structuredContent ?? {};
-      expect(rows ?? differences).toEqual([]);
+      const { rows, orders, differences } = none.structuredContent ?? {};
+      expect(rows ?? orders ?? differences).toEqual([]);
     }
   });
 
   it("gives a bookkeeper the same sales as the partner of the office", async () => {
-    const args = { question: "best_customers" };
-    expect(await callToolOk("answer_business_question", args, ola)).toEqual(await callToolOk("answer_business_question", args, kari));
+    const args = { group_by: "customer" };
+    expect(await callToolOk("get_sales_summary", args, ola)).toEqual(await callToolOk("get_sales_summary", args, kari));
   });
 
   it("ignores a company ID slipped into the arguments", async () => {
-    const result = await callToolOk("answer_business_question", { question: "best_customers", org_id: officeOf(per) }, kari);
-    expect(JSON.stringify(result)).not.toContain("SECRET");
+    for (const [tool, args] of EVERY_CALL) {
+      const result = await callToolOk(tool, { ...args, org_id: officeOf(per), orgId: officeOf(per) }, kari);
+      expect(JSON.stringify(result), tool).not.toContain("SECRET");
+    }
   });
 });
 

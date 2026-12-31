@@ -10,7 +10,9 @@ import { findPage, servePage } from "./pages";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerDescribeSchema } from "./tools/describe-schema";
+import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
+import { registerListOrders } from "./tools/list-orders";
 
 /**
  * The factory: called once for EVERY request. It builds a brand-new McpServer
@@ -26,6 +28,8 @@ function createServer(caller: Caller): McpServer {
 
   // Every tool only reads, and only the caller's own company.
   registerDescribeSchema(server, caller);
+  registerListOrders(server, caller);
+  registerGetSalesSummary(server, caller);
   registerAnswerBusinessQuestion(server, caller);
   registerCompareDesigns(server, caller);
   registerListCompanyMembers(server, caller, async (limit, offset) =>

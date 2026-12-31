@@ -25,6 +25,8 @@ describe("the tool list", () => {
     const inputs = Object.fromEntries((result?.tools ?? []).map((t) => [t.name, Object.keys(t.inputSchema.properties ?? {})]));
     expect(inputs).toEqual({
       describe_schema: [],
+      list_orders: ["from", "to", "customer", "product", "limit", "cursor"],
+      get_sales_summary: ["group_by", "from", "to", "limit"],
       answer_business_question: ["question", "from", "to", "limit"],
       compare_designs: ["question"],
       list_company_members: ["limit", "offset"],
@@ -38,20 +40,6 @@ describe("the tool list", () => {
 describe("answer_business_question", () => {
   // Worked out by hand from the four orders in test/sales.ts.
   const answers: Record<(typeof QUESTION_NAMES)[number], unknown[]> = {
-    monthly_revenue: [
-      { month: "2026-01", orders: 1, revenue: 700 },
-      { month: "2026-02", orders: 1, revenue: 300 },
-      { month: "2026-06", orders: 2, revenue: 1120 },
-    ],
-    top_products: [
-      { product: "VAT", category: "Tax", quantity: 3, revenue: 1500 },
-      { product: "Books", category: "Bookkeeping", quantity: 6, revenue: 620 },
-    ],
-    best_customers: [
-      { customer: "Gamma AS", city: "Oslo", orders: 1, revenue: 1000 },
-      { customer: "Alfa AS", city: "Oslo", orders: 2, revenue: 820 },
-      { customer: "Beta AS", city: "Bergen", orders: 1, revenue: 300 },
-    ],
     revenue_by_category: [
       { category: "Tax", revenue: 1500, percent_of_total: 70.8 },
       { category: "Bookkeeping", revenue: 620, percent_of_total: 29.2 },
@@ -71,12 +59,6 @@ describe("answer_business_question", () => {
       { product: "Books", unit_price: 100, first_sold: "2026-01-10", last_sold: "2026-02-05" },
       { product: "Books", unit_price: 120, first_sold: "2026-06-20", last_sold: "2026-06-20" },
     ],
-    latest_orders: [
-      { order_number: "T-4", order_date: "2026-06-25", customer: "Gamma AS", lines: 1, total: 1000 },
-      { order_number: "T-3", order_date: "2026-06-20", customer: "Alfa AS", lines: 1, total: 120 },
-      { order_number: "T-2", order_date: "2026-02-05", customer: "Beta AS", lines: 1, total: 300 },
-      { order_number: "T-1", order_date: "2026-01-10", customer: "Alfa AS", lines: 2, total: 700 },
-    ],
   };
 
   it.each(QUESTION_NAMES)("answers %s", async (question) => {
@@ -90,9 +72,9 @@ describe("answer_business_question", () => {
   });
 
   it("includes both ends of the period", async () => {
-    const rows = async (from: string, to: string) =>
-      (await ask({ question: "latest_orders", from, to })).structuredContent?.rows as { order_number: string }[];
-    expect((await rows("2026-02-05", "2026-06-20")).map((r) => r.order_number)).toEqual(["T-3", "T-2"]);
+    expect((await ask({ question: "average_order_value", from: "2026-02-05", to: "2026-06-20" })).structuredContent?.rows).toEqual([
+      { orders: 2, average: 210, smallest: 120, largest: 300 },
+    ]);
     // Alfa's first order was in January, so in June only Gamma is new.
     expect((await ask({ question: "new_customers_by_month", from: "2026-06-01" })).structuredContent?.rows).toEqual([
       { month: "2026-06", new_customers: 1 },
@@ -100,8 +82,8 @@ describe("answer_business_question", () => {
   });
 
   it("says when there are more rows, and when there are none", async () => {
-    expect((await ask({ question: "latest_orders", limit: 1 })).structuredContent).toMatchObject({
-      rows: [{ order_number: "T-4" }],
+    expect((await ask({ question: "revenue_by_category", limit: 1 })).structuredContent).toMatchObject({
+      rows: [{ category: "Tax" }],
       moreRows: true,
     });
     for (const question of QUESTION_NAMES) {
@@ -115,11 +97,12 @@ describe("answer_business_question", () => {
   it("refuses SQL, unknown questions, impossible dates and limits", async () => {
     const wrong: Record<string, unknown>[] = [
       { question: "SELECT * FROM customers" },
+      { question: "monthly_revenue" }, // get_sales_summary answers this one now
       { question: "monthly_revenue; DROP TABLE orders" },
-      { question: "monthly_revenue", from: "2026-02-30" },
-      { question: "monthly_revenue", from: "2026-01-01' OR '1'='1" },
-      { question: "monthly_revenue", from: "2026-06-01", to: "2026-01-01" },
-      { question: "monthly_revenue", limit: 51 },
+      { question: "customers_by_city", from: "2026-02-30" },
+      { question: "customers_by_city", from: "2026-01-01' OR '1'='1" },
+      { question: "customers_by_city", from: "2026-06-01", to: "2026-01-01" },
+      { question: "customers_by_city", limit: 51 },
     ];
     for (const args of wrong) expect((await ask(args)).isError, JSON.stringify(args)).toBe(true);
     expect((await ask({ question: "average_order_value" })).structuredContent).toMatchObject({ rows: [{ orders: 4 }] });
@@ -185,7 +168,9 @@ describe("when Neon is down", () => {
     try {
       for (const [name, args] of [
         ["describe_schema", {}],
-        ["answer_business_question", { question: "monthly_revenue" }],
+        ["list_orders", {}],
+        ["get_sales_summary", { group_by: "month" }],
+        ["answer_business_question", { question: "average_order_value" }],
         ["compare_designs", { question: "monthly_revenue" }],
       ] as const) {
         const result = await callToolOk(name, args, token);
@@ -195,7 +180,7 @@ describe("when Neon is down", () => {
     } finally {
       env.HYPERDRIVE = real;
     }
-    expect(log).toHaveBeenCalledTimes(3);
+    expect(log).toHaveBeenCalledTimes(5);
     const logged = JSON.stringify(log.mock.calls.map((call) => call.map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : x))));
     expect(logged).toContain("Database connection failed");
     for (const secret of [broken.password, broken.hostname]) expect(logged).not.toContain(secret);
