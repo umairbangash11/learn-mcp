@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { ROLE_LABELS, type StaffPage } from "../auth/offices";
 import { forbidden, isToolError, withStorage } from "./errors";
 
@@ -46,7 +46,7 @@ const outputSchema = z.object({
  */
 export function registerListCompanyMembers(
   server: McpServer,
-  caller: Caller,
+  ctx: TenantContext,
   listStaff: (limit: number, offset: number) => Promise<StaffPage>,
 ): void {
   server.registerTool(
@@ -65,14 +65,14 @@ export function registerListCompanyMembers(
       },
     },
     async ({ limit, offset }) => {
-      if (caller.role !== "admin") {
+      if (ctx.role !== "admin") {
         return forbidden(
           "only partners can see the office's staff list, and this user is a bookkeeper. Don't retry; tell the user to ask a partner in their office",
         );
       }
       const page = await withStorage(
         "list_company_members",
-        caller,
+        ctx,
         "Couldn't list the staff because the office database didn't respond. Try again in a moment.",
         () => listStaff(limit, offset),
       );

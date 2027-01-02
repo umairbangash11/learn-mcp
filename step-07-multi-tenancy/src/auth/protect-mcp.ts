@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import type { StatelessMcpHandler } from "agents/mcp/server";
-import { findCaller, toAuthInfo } from "./caller";
+import { resolveTenant, toAuthInfo } from "../tenant/context";
 import { type Auth, MCP_SCOPE, mcpResource } from "./create-auth";
 
 /**
@@ -17,9 +17,9 @@ export async function protectMcp(auth: Auth, request: Request, handler: Stateles
   const guarded = requireMcpAuth(
     auth,
     async (verified, claims) => {
-      const caller = await findCaller(auth, claims);
-      if (!caller) return notInOffice();
-      return handler.fetch(verified, { authInfo: toAuthInfo(claims, caller) });
+      const ctx = await resolveTenant(auth, claims);
+      if (!ctx) return notInOffice();
+      return handler.fetch(verified, { authInfo: toAuthInfo(claims, ctx) });
     },
     { resource: mcpResource(baseURL), requiredScopes: [MCP_SCOPE] },
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isToolError, databaseUnavailable, withStorage } from "../src/tools/errors";
 
-const CALLER = { userId: "user-1", orgId: "office-1", role: "member" } as const;
+const CALLER = { userId: "user-1", orgId: "office-1", role: "member", tier: "shared", requestId: "request-1" } as const;
 
 describe("withStorage", () => {
   it("passes the result through when storage works", async () => {
@@ -24,8 +24,8 @@ describe("withStorage", () => {
     // The real error goes to the log for the developer, never to the model.
     expect(JSON.stringify(result)).not.toContain("ECONNREFUSED");
     expect(log).toHaveBeenCalledOnce();
-    // The log says whose call failed.
-    expect(log.mock.calls[0]).toContainEqual({ orgId: "office-1", userId: "user-1" });
+    // The log says whose call failed, and which request it was.
+    expect(log.mock.calls[0]).toContainEqual({ orgId: "office-1", userId: "user-1", tier: "shared", requestId: "request-1" });
     log.mockRestore();
   });
 });

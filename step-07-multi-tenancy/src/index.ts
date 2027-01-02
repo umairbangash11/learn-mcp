@@ -2,11 +2,11 @@ import { env } from "cloudflare:workers";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { getAuth } from "./auth";
-import { type Caller, callerFrom } from "./auth/caller";
 import { protectMcp } from "./auth/protect-mcp";
 import { contextOf, listStaff } from "./auth/offices";
 import { refuseHttp } from "./https";
 import { findPage, servePage } from "./pages";
+import { type TenantContext, tenantFrom } from "./tenant/context";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
@@ -21,21 +21,21 @@ import { registerListOrders } from "./tools/list-orders";
  * server, arguments or results. The sales live in Neon and the accounts in D1,
  * never in this Worker's memory.
  *
- * `caller` is fixed here, before any tool runs, so a tool can use it but
+ * `ctx` (the company, user, role and tier) is fixed before any tool runs, so a tool can use it but
  * nothing in a tool call can change it.
  */
-function createServer(caller: Caller): McpServer {
+function createServer(ctx: TenantContext): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-07", version: "1.0.0" });
 
   // Every tool works in the caller's own company only, and only create_order writes.
-  registerDescribeSchema(server, caller);
-  registerCreateOrder(server, caller);
-  registerListOrders(server, caller);
-  registerGetSalesSummary(server, caller);
-  registerAnswerBusinessQuestion(server, caller);
-  registerCompareDesigns(server, caller);
-  registerListCompanyMembers(server, caller, async (limit, offset) =>
-    listStaff(await contextOf(getAuth()), caller.orgId, limit, offset),
+  registerDescribeSchema(server, ctx);
+  registerCreateOrder(server, ctx);
+  registerListOrders(server, ctx);
+  registerGetSalesSummary(server, ctx);
+  registerAnswerBusinessQuestion(server, ctx);
+  registerCompareDesigns(server, ctx);
+  registerListCompanyMembers(server, ctx, async (limit, offset) =>
+    listStaff(await contextOf(getAuth()), ctx.orgId, limit, offset),
   );
 
   return server;
@@ -46,7 +46,7 @@ function createServer(caller: Caller): McpServer {
  * configuration (the route and the factory), never request data, so it is safe
  * to share across requests. Cloudflare recommends module scope for it.
  */
-const handler = createMcpHandler(({ authInfo }) => createServer(callerFrom(authInfo)), {
+const handler = createMcpHandler(({ authInfo }) => createServer(tenantFrom(authInfo)), {
   route: "/mcp",
   // Claude and ChatGPT call from their own servers, not from a web page, so no
   // other website gets permission to call this from a browser.

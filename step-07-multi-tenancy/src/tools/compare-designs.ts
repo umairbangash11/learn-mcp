@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import type { Row } from "../sales/questions";
 import {
@@ -61,7 +61,7 @@ export function findDifferences(spreadsheet: Row[], tables: Row[]) {
 }
 
 /** Registers `compare_designs`: why the sales left the spreadsheet. */
-export function registerCompareDesigns(server: McpServer, caller: Caller): void {
+export function registerCompareDesigns(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "compare_designs",
     {
@@ -73,14 +73,14 @@ export function registerCompareDesigns(server: McpServer, caller: Caller): void 
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ question }) => {
-      const found = await withStorage("compare_designs", caller, databaseUnavailable("compare the two designs"), () =>
-        forTenant(caller, async (query) => {
-          const company = [caller.orgId];
+      const found = await withStorage("compare_designs", ctx, databaseUnavailable("compare the two designs"), () =>
+        forTenant(ctx, async (query) => {
+          const company = [ctx.orgId];
           const [facts] = await query<Facts>(SPREADSHEET_FACTS, company);
           return {
             facts,
             spreadsheet: await query<Row>(SPREADSHEET_QUESTIONS[question], company),
-            tables: await query<Row>(TABLE_QUESTIONS[question], [caller.orgId, null, null, 50]),
+            tables: await query<Row>(TABLE_QUESTIONS[question], [ctx.orgId, null, null, 50]),
             severalCities: await query<{ customer: string; cities: string }>(CLIENTS_WITH_SEVERAL_CITIES, company),
             revenue: await query<{ total: number }>(
               "SELECT coalesce(sum(quantity * unit_price), 0)::float8 AS total FROM order_items WHERE org_id = $1",

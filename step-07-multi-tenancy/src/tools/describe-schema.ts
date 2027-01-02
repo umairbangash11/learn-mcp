@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import { readSchema } from "../sales/schema";
 import { databaseUnavailable, isToolError, withStorage } from "./errors";
@@ -27,7 +27,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `describe_schema`: the design of the tables, never the data in them. */
-export function registerDescribeSchema(server: McpServer, caller: Caller): void {
+export function registerDescribeSchema(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "describe_schema",
     {
@@ -39,8 +39,8 @@ export function registerDescribeSchema(server: McpServer, caller: Caller): void 
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async () => {
-      const tables = await withStorage("describe_schema", caller, databaseUnavailable("read the database design"), () =>
-        forTenant(caller, (query) => readSchema(query, caller.orgId)),
+      const tables = await withStorage("describe_schema", ctx, databaseUnavailable("read the database design"), () =>
+        forTenant(ctx, (query) => readSchema(query, ctx.orgId)),
       );
       if (isToolError(tables)) return tables;
 

@@ -1,4 +1,4 @@
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 
 /**
  * Tool errors the model can act on. A tool never throws: it returns
@@ -34,7 +34,7 @@ export function forbidden(reason: string): ToolErrorResult {
  */
 export async function withStorage<T>(
   tool: string,
-  { orgId, userId }: Caller,
+  { orgId, userId, tier, requestId }: TenantContext,
   failure: string,
   run: () => Promise<T>,
 ): Promise<T | ToolErrorResult> {
@@ -42,7 +42,7 @@ export async function withStorage<T>(
     return await run();
   } catch (error) {
     // The log is for you (Workers Logs); the model only needs to know what to do.
-    console.error(`${tool}: storage failed`, { orgId, userId }, error);
+    console.error(`${tool}: storage failed`, { orgId, userId, tier, requestId }, error);
     return toolError(failure);
   }
 }

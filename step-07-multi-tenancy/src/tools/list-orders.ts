@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import { type OrderFilters, packCursor, readOrders, unpackCursor } from "../sales/orders";
 import { datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
@@ -48,7 +48,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `list_orders`: the orders one by one, a page at a time. */
-export function registerListOrders(server: McpServer, caller: Caller): void {
+export function registerListOrders(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "list_orders",
     {
@@ -72,10 +72,10 @@ export function registerListOrders(server: McpServer, caller: Caller): void {
         return toolError("That cursor belongs to a search with other filters. Repeat the same filters, or leave cursor out to start a new search.");
       }
 
-      const found = await withStorage("list_orders", caller, databaseUnavailable("list the orders"), () =>
-        forTenant(caller, async (query) => {
-          const page = await readOrders(query, caller.orgId, filters, after, limit);
-          return { ...page, period: page.orders.length ? null : await readDataPeriod(query, caller.orgId) };
+      const found = await withStorage("list_orders", ctx, databaseUnavailable("list the orders"), () =>
+        forTenant(ctx, async (query) => {
+          const page = await readOrders(query, ctx.orgId, filters, after, limit);
+          return { ...page, period: page.orders.length ? null : await readDataPeriod(query, ctx.orgId) };
         }),
       );
       if (isToolError(found)) return found;

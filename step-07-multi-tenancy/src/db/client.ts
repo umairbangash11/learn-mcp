@@ -7,9 +7,11 @@ export type Query = <Row extends object>(sql: string, params?: unknown[]) => Pro
 /** Hyperdrive answers quickly, but Neon pauses an idle database, and waking it takes a moment. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
-/** Whose rows a transaction is about. A tool passes its caller, whose company comes from the verified token. */
+/** Whose rows a transaction is about. A tool passes its tenant context, whose company comes from the verified token. */
 export interface Tenant {
   readonly orgId: string;
+  /** Only for the log. */
+  readonly requestId?: string;
 }
 
 interface Options {
@@ -35,7 +37,7 @@ interface Options {
  * - statement_timeout: a slow query is stopped instead of hanging the tool.
  */
 export async function forTenant<T>(
-  { orgId }: Tenant,
+  { orgId, requestId }: Tenant,
   run: (query: Query) => Promise<T>,
   { write = false, connectionString = env.HYPERDRIVE.connectionString }: Options = {},
 ): Promise<T> {
@@ -45,7 +47,7 @@ export async function forTenant<T>(
   // On Workers, pg also reports one when we close the connection ourselves: that is no news.
   let closing = false;
   client.on("error", (error) => {
-    if (!closing) console.error(describeDatabaseError("connection lost", error).message);
+    if (!closing) console.error(describeDatabaseError("connection lost", error).message, { orgId, requestId });
   });
 
   try {

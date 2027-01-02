@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import { dataPeriodOutput, datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import { QUESTION_NAMES, QUESTIONS, type Row } from "../sales/questions";
@@ -29,7 +29,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `answer_business_question`: a fixed query for each named question. */
-export function registerAnswerBusinessQuestion(server: McpServer, caller: Caller): void {
+export function registerAnswerBusinessQuestion(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "answer_business_question",
     {
@@ -46,11 +46,11 @@ export function registerAnswerBusinessQuestion(server: McpServer, caller: Caller
 
       const { sql, defaultLimit } = QUESTIONS[question];
       const wanted = limit ?? defaultLimit;
-      const answer = await withStorage("answer_business_question", caller, databaseUnavailable("answer the question"), () =>
-        forTenant(caller, async (query) => ({
-          data: await readDataPeriod(query, caller.orgId),
+      const answer = await withStorage("answer_business_question", ctx, databaseUnavailable("answer the question"), () =>
+        forTenant(ctx, async (query) => ({
+          data: await readDataPeriod(query, ctx.orgId),
           // One extra row tells us whether there are more.
-          rows: await query<Row>(sql, [caller.orgId, from ?? null, to ?? null, wanted + 1]),
+          rows: await query<Row>(sql, [ctx.orgId, from ?? null, to ?? null, wanted + 1]),
         })),
       );
       if (isToolError(answer)) return answer;

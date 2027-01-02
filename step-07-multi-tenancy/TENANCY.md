@@ -1,7 +1,7 @@
 # Tenancy decision record
 
 - **Date:** 1 January 2027
-- **Status:** decided, not built yet. Instructions 3 to 7 of this step build and test it.
+- **Status:** decided. Instruction 3 (the tenant context, names, envelope and logs) was built and tested on 2 January 2027. Instructions 4 to 7 are still to come, so every company is on the shared tier for now.
 - **Question:** Stockroom serves many small distributors and one large retailer from one server. How do we keep each company's data apart?
 
 A *tenant* is one customer company. In the code and on the pages it is called an office.
@@ -121,7 +121,7 @@ There are none today. Any that are added get the same tenant context as the tool
 
 ## Known gaps
 
-1. **The consent page is out of date.** It says an app can read sales "but not change them". Since step 06, `create_order` can add orders. Fix the text in instruction 3.
+1. **Fixed in instruction 3: the consent page was out of date.** It said an app could read sales "but not change them", although `create_order` can add orders since step 06. Step 06's own page still says so.
 2. **Emails aren't verified.** The server sends no email, so an invitation link works for any account that was created with the invited address. Instruction 5 asks for a verified email before an invitation is accepted, and we must decide then how an email gets verified.
 3. **No limits per company.** One busy company can still slow the other small ones. Per-user limits come in step 11.
 4. **Short restore window.** Neon's Free plan can restore only the last 6 hours. A real customer needs a paid plan or separate backups.

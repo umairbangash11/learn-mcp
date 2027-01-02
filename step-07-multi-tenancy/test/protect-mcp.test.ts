@@ -4,9 +4,9 @@ import { createMcpHandler } from "agents/mcp/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { getAuth } from "../src/auth";
-import { callerFrom } from "../src/auth/caller";
 import { ORG_CLAIM } from "../src/auth/create-auth";
 import { protectMcp } from "../src/auth/protect-mcp";
+import { tenantFrom } from "../src/tenant/context";
 import { Browser, ORIGIN } from "./browser";
 import { mcpRequest, readReply, send, type ToolResult } from "./mcp";
 import { claimsOf, connectAs, signedLike } from "./oauth";
@@ -73,14 +73,14 @@ describe("a request without a good token", () => {
   });
 });
 
-describe("the caller inside a tool", () => {
+describe("the tenant context inside a tool", () => {
   // The same protection as src/index.ts, around a tool that reports who is calling.
   const probe = createMcpHandler(({ authInfo }) => {
-    const caller = callerFrom(authInfo);
+    const ctx = tenantFrom(authInfo);
     const server = new McpServer({ name: "probe", version: "1.0.0" });
     server.registerTool("who", { inputSchema: z.looseObject({}) }, async () => ({
       content: [],
-      structuredContent: { ...caller, authInfoHasToken: authInfo?.token !== "" },
+      structuredContent: { ...ctx, authInfoHasToken: authInfo?.token !== "" },
     }));
     return server;
   });
@@ -92,10 +92,16 @@ describe("the caller inside a tool", () => {
     return (await readReply<ToolResult>(response)).result?.structuredContent;
   }
 
-  it("is the signed-in user, their chosen office and their role, whatever the arguments say", async () => {
-    const expected = { userId: claims.sub, orgId: claims[ORG_CLAIM], role: "admin", authInfoHasToken: false };
+  it("is the signed-in user, their chosen office, role and tier, whatever the arguments say", async () => {
+    const expected = { userId: claims.sub, orgId: claims[ORG_CLAIM], role: "admin", tier: "shared", requestId: expect.any(String), authInfoHasToken: false };
     expect(await who()).toEqual(expected);
-    expect(await who({ userId: "someone-else", orgId: "another-office", role: "member" })).toEqual(expected);
+    expect(await who({ userId: "someone-else", orgId: "another-office", role: "member", tier: "enterprise" })).toEqual(expected);
+  });
+
+  it("has a request ID of its own, which the arguments can't choose", async () => {
+    const ids = [await who(), await who(), await who({ requestId: "mine" })].map((c) => (c as { requestId: string }).requestId);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).not.toContain("mine");
   });
 
   it("has the current role on every request, and is refused once removed, with the same token", async () => {
@@ -109,6 +115,6 @@ describe("the caller inside a tool", () => {
   });
 
   it("is required: the server refuses to be built without one", () => {
-    expect(() => callerFrom(undefined)).toThrow("without a verified caller");
+    expect(() => tenantFrom(undefined)).toThrow("without a verified tenant");
   });
 });

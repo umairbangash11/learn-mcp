@@ -72,6 +72,8 @@ describe("connecting an AI app", () => {
 
     const consent = locationOf(await browser.signUp("Amund Lie", "amund@example.com", signIn.search));
     expect(consent.pathname).toBe("/consent");
+    // People decide from this page, so it must say that an app can write too.
+    expect(await (await browser.request(consent.pathname + consent.search)).text()).toContain("record new orders");
     const callback = await allow(browser, consent);
     expect(callback.origin + callback.pathname).toBe(CALLBACK);
     expect(callback.searchParams.get("state")).toBe("state-1");

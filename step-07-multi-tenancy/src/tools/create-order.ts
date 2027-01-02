@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import { recordOrder } from "../sales/new-order";
 import { isToolError, toolError, withStorage } from "./errors";
@@ -51,7 +51,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `create_order`: the only tool that writes. Anyone in the office may use it. */
-export function registerCreateOrder(server: McpServer, caller: Caller): void {
+export function registerCreateOrder(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "create_order",
     {
@@ -66,11 +66,11 @@ export function registerCreateOrder(server: McpServer, caller: Caller): void {
     async ({ request_id, customer, order_date, lines }) => {
       const outcome = await withStorage(
         "create_order",
-        caller,
+        ctx,
         // The connection may have been lost just after saving, so don't claim that nothing was saved.
         "Couldn't confirm that the order was recorded, because the sales database didn't respond. Call create_order again in a moment with the same request_id and the same details: it can't be recorded twice.",
         () =>
-          forTenant(caller, (query) => recordOrder(query, caller.orgId, { requestId: request_id, customer, date: order_date, lines }), {
+          forTenant(ctx, (query) => recordOrder(query, ctx.orgId, { requestId: request_id, customer, date: order_date, lines }), {
             write: true,
           }),
       );

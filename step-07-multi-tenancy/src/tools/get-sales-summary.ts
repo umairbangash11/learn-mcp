@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Caller } from "../auth/caller";
+import type { TenantContext } from "../tenant/context";
 import { forTenant } from "../db/client";
 import { dataPeriodOutput, datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import type { Row } from "../sales/questions";
@@ -33,7 +33,7 @@ const outputSchema = z.object({
 });
 
 /** Registers `get_sales_summary`: totals, so the model never has to add up pages of orders. */
-export function registerGetSalesSummary(server: McpServer, caller: Caller): void {
+export function registerGetSalesSummary(server: McpServer, ctx: TenantContext): void {
   server.registerTool(
     "get_sales_summary",
     {
@@ -48,13 +48,13 @@ export function registerGetSalesSummary(server: McpServer, caller: Caller): void
       const swapped = datesSwapped(from, to);
       if (swapped) return swapped;
 
-      const period = [caller.orgId, from ?? null, to ?? null];
-      const found = await withStorage("get_sales_summary", caller, databaseUnavailable("add up the sales"), () =>
-        forTenant(caller, async (query) => ({
+      const period = [ctx.orgId, from ?? null, to ?? null];
+      const found = await withStorage("get_sales_summary", ctx, databaseUnavailable("add up the sales"), () =>
+        forTenant(ctx, async (query) => ({
           // One extra row tells us whether there are more.
           rows: await query<Row>(SUMMARIES[group_by].sql, [...period, limit + 1]),
           total: (await query<{ orders: number; revenue: number }>(TOTAL, period))[0] ?? { orders: 0, revenue: 0 },
-          data: await readDataPeriod(query, caller.orgId),
+          data: await readDataPeriod(query, ctx.orgId),
         })),
       );
       if (isToolError(found)) return found;
