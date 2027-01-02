@@ -38,6 +38,9 @@ export async function isMember(ctx: AuthContext, userId: string, organizationId:
  * Gives a user with no office a personal one, as its partner. Returns its ID.
  * The slug is derived from the user ID and must be unique, so if an earlier try
  * stopped halfway, this one finishes it instead of making a second office.
+ *
+ * An office with members is finished. If the user isn't one of them, a partner removed
+ * them, and signing in again must not let them back in: they get a new, empty office.
  */
 export async function createPersonalOffice(
   ctx: AuthContext,
@@ -46,11 +49,15 @@ export async function createPersonalOffice(
 ): Promise<string> {
   const { adapter, internalAdapter } = ctx;
   const user = await internalAdapter.findUserById(userId);
-  const slug = `personal-${userId.toLowerCase()}`;
+  const firstSlug = `personal-${userId.toLowerCase()}`;
   const createdAt = new Date();
 
+  const earlier = await adapter.findOne<{ id: string }>({ model: "organization", where: [{ field: "slug", value: firstSlug }] });
+  const removed =
+    earlier !== null && (await adapter.count({ model: "member", where: [{ field: "organizationId", value: earlier.id }] })) > 0;
+  const slug = removed ? `${firstSlug}-${crypto.randomUUID().slice(0, 8)}` : firstSlug;
   const office =
-    (await adapter.findOne<{ id: string }>({ model: "organization", where: [{ field: "slug", value: slug }] })) ??
+    (removed ? null : earlier) ??
     (await adapter.create<Record<string, unknown>, { id: string }>({
       model: "organization",
       data: { name: `${user?.name ?? "My"} (personal office)`, slug, createdAt },

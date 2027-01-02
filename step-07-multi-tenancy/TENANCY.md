@@ -1,7 +1,7 @@
 # Tenancy decision record
 
 - **Date:** 1 January 2027
-- **Status:** decided. Instruction 3 (the tenant context, names, envelope and logs) was built and tested on 2 January 2027. Instruction 4 (the tier list, the router and the scripts) was built and tested on 2 January 2027 with two test databases. The retailer's own Neon project and Hyperdrive config exist since the same day, but no office uses them until after the first deploy (instruction 8).
+- **Status:** decided. Instruction 3 (the tenant context, names, envelope and logs) was built and tested on 2 January 2027. Instruction 4 (the tier list, the router and the scripts) was built and tested on 2 January 2027 with two test databases. The retailer's own Neon project and Hyperdrive config exist since the same day, but no office uses them until after the first deploy (instruction 8). Instruction 5 (settings, members and invitations) was built and tested on 2 January 2027. Instruction 6 (single sign-on) is optional, and was skipped. Instruction 7 (the attack suite) passed on the same day.
 - **Question:** Stockroom serves many small distributors and one large retailer from one server. How do we keep each company's data apart?
 
 A *tenant* is one customer company. In the code and on the pages it is called an office.
@@ -77,6 +77,24 @@ Row-level security stays on in the dedicated database too. Then the same code an
 4. To work in another company, the user connects again. No tool switches company.
 5. Tools never know which tier they run on.
 
+## Company settings: Neon is the truth, KV is a quick copy
+
+- A change is saved in Neon first, and only then is the copy in KV cleared. The other way round, a colleague could ask in between, and the old value would be stored again.
+- The next person who asks reads the new value from Neon, and that stores a fresh copy.
+- KV spreads changes around the world slowly, and a reader can store an old value just as a partner changes it. So a colleague may see old settings for a few minutes. A copy is never used for more than about five minutes.
+- That is fine for showing a setting. Code that would do harm with an old value, such as saving money in a currency, must read Neon directly.
+- The currency setting converts nothing. Recorded sales stay in NOK.
+
+## Members and invitations
+
+- Only partners can invite, remove, or change settings. The role is read from the database on every call.
+- **An invitation works only for an account whose email address is verified and matches it.** Typing an address when signing up is a claim, and opening its inbox is proof.
+- **The limit: this server sends no email, so it can't verify an address itself.** Until it can, we do it by hand with `npm run auth:verify`, after asking the real owner of the address, through a channel we already trust, whether they made that account. That is good enough for a few test users. A real customer needs a server that sends a code.
+- A stranger can still sign up with someone's address first. They see no invitation, but the real owner can't use the address until we have cleared that up.
+- Removing someone counts on their next call. Invitations to them, and ones they made, stop working too.
+- Nobody can remove themselves, so the office keeps a partner. One rare case is left: two partners who remove each other at the same moment could both succeed.
+- **Found and fixed in instruction 5:** an office's founder who had been removed would have become its partner again at the next sign-in, because the server took their old personal office for an unfinished one. They now get a new, empty office.
+
 ## Where the server touches company data, and the plan
 
 *Today* describes the code copied from step 06. The number is the instruction of this step that makes the change.
@@ -98,9 +116,9 @@ There are none today. Any that are added get the same tenant context as the tool
 
 | Place | Today | Plan |
 | --- | --- | --- |
-| Workers KV | Not used | Company settings only, under `org:<orgId>:settings`, always named with `tenantKey()` (3, 5). A change can take up to about a minute to show everywhere |
+| Workers KV | Not used | Company settings only, under `org:<orgId>:settings`, always named with `tenantKey()` (3, 5). A change can take a few minutes to show everywhere |
 | Hyperdrive's query cache | Off, because it can't see which company a query ran for | Stays off, for the retailer's config too (4) |
-| The `list_orders` cursor | Holds a position and the filters, not the company. A borrowed cursor only moves around in the caller's own orders, because the company comes from the token | Also bind it to the company and user, and refuse a borrowed one (7) |
+| The `list_orders` cursor | Holds a position and the filters, not the company. A borrowed cursor only moves around in the caller's own orders, because the company comes from the token | Bound to the company and user, and a borrowed one is refused (7) |
 | The Worker's memory | Holds no company data. Each request gets a new server | No change |
 
 ### Logs
@@ -130,14 +148,39 @@ There are none today. Any that are added get the same tenant context as the tool
 ## Known gaps
 
 1. **Fixed in instruction 3: the consent page was out of date.** It said an app could read sales "but not change them", although `create_order` can add orders since step 06. Step 06's own page still says so.
-2. **Emails aren't verified.** The server sends no email, so an invitation link works for any account that was created with the invited address. Instruction 5 asks for a verified email before an invitation is accepted, and we must decide then how an email gets verified.
+2. **The server can't verify an email address itself.** Since instruction 5 an unverified address can't accept an invitation, and we verify by hand. See "Members and invitations".
 3. **No limits per company.** One busy company can still slow the other small ones. Per-user limits come in step 11.
 4. **Short restore window.** Neon's Free plan can restore only the last 6 hours. A real customer needs a paid plan or separate backups.
 5. **No way to close a company yet.** Its data would have to be deleted from Neon, KV and D1, after its sign-ins are stopped.
 
 ## Cross-tenant test results
 
-Not run yet. Instruction 7 adds the tests in `test/tenancy/` and records the results here.
+**2 January 2027: every attack failed, in all three pairings.** All 34 tests in `test/tenancy/` pass, and they run with `npm test`.
+
+The suite uses three made-up companies, so that each kind of wall is tested:
+
+- a shared company against a dedicated one
+- a dedicated company against a shared one
+- a shared company against its neighbour in the same tables
+
+Each company's name is in everything it owns, so one look for that name finds a leak. After every attack, the victim's orders, settings, members and invitations must be unchanged.
+
+| Attack | What stops it |
+| --- | --- |
+| Calling every tool normally, and with the victim's company ID, tier or database slipped in | The company comes only from the token |
+| Guessing the victim's order numbers, clients, services and staff | Every query reads the caller's company only. No tool takes an order ID |
+| Reusing the request ID of the victim's order | The company is part of the key, and the answer doesn't show that the other order exists |
+| Borrowing the victim's `list_orders` cursor | The cursor is bound to one company and user (added in instruction 7) |
+| Asking for resources and prompts, listed or guessed | There are none. The test fails if someone adds one without adding attacks for it |
+| Reaching the victim's settings in Workers KV | Every key starts with the company |
+| Every reading tool with its `WHERE` clause on the company removed | Row-level security |
+| The attacker's own SQL on every table: read, change, add, delete | Row-level security, and the few rights of the connector role |
+| Switching to the victim with a token that names it, or on the page for choosing a company | Membership, read from the database on every request |
+| Coming back after being removed, with a token that is still valid | The same membership check |
+
+**Does the suite notice a real leak?** We planted five, one in each of these places: the row-level security policy, the cursor, the membership check, the KV key and the staff list. The suite caught every one, in all three pairings. Then the code was restored.
+
+**What it doesn't prove:** it runs on test databases, not on the live server. Instruction 8 checks that with real sign-ins. `test/router.test.ts` covers what happens when a database is down or a company's entry is missing.
 
 ## Sources
 

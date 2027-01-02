@@ -43,6 +43,11 @@ export default defineConfig({
 			HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
 				id: "a17466af46574dea8a5b85b6862a2352",
 			}),
+			// A quick copy of each company's settings (learn-mcp-step-07-settings). Neon has
+			// the real ones. Every key starts with the company: see src/tenant/names.ts.
+			SETTINGS_CACHE: bindings.kv({
+				id: "b1ec8e2f9ab1409f9bee053826ce64bf",
+			}),
 		},
 	},
 });

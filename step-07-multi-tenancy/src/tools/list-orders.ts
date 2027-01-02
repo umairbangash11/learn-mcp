@@ -64,7 +64,7 @@ export function registerListOrders(server: McpServer, ctx: TenantContext): void 
       if (swapped) return swapped;
 
       const filters: OrderFilters = { from: from ?? null, to: to ?? null, customer: customer ?? null, product: product ?? null };
-      const after = cursor === undefined ? null : unpackCursor(cursor, filters);
+      const after = cursor === undefined ? null : unpackCursor(cursor, filters, ctx);
       if (after === "unreadable") {
         return toolError("That cursor isn't valid. Pass nextCursor exactly as it was returned, or leave cursor out to start again.");
       }
@@ -81,7 +81,7 @@ export function registerListOrders(server: McpServer, ctx: TenantContext): void 
       if (isToolError(found)) return found;
 
       const { orders, next, period } = found;
-      const nextCursor = next && packCursor(next, filters);
+      const nextCursor = next && packCursor(next, filters, ctx);
       let text: string;
       if (period) text = after ? "No more orders: that was the end of the list." : nothingFound("that search", period);
       else {

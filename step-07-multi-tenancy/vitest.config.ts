@@ -82,7 +82,7 @@ export default defineConfig(async ({ mode }) => {
           ],
           test: {
             name: "worker",
-            include: [checkingDevBranch ? "test/dev-branch/*.check.ts" : "test/*.test.ts"],
+            include: checkingDevBranch ? ["test/dev-branch/*.check.ts"] : ["test/*.test.ts", "test/tenancy/*.test.ts"],
             setupFiles: ["./test/setup.ts"],
             // pg is an older CommonJS package, which the test runtime can't load file by
             // file, so Vite bundles it first (as it does for `cf dev` and `cf deploy`).

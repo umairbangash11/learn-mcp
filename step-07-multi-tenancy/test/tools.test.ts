@@ -15,7 +15,7 @@ afterEach(() => vi.restoreAllMocks());
 const ask = async (args: Record<string, unknown>) => callToolOk("answer_business_question", args, token);
 
 describe("the tool list", () => {
-  it("has one tool that writes, and none takes a company, a user or SQL", async () => {
+  it("marks the tools that write, and none takes a company, a user or SQL", async () => {
     interface Tool {
       name: string;
       annotations: Record<string, boolean>;
@@ -30,10 +30,17 @@ describe("the tool list", () => {
       get_sales_summary: ["group_by", "from", "to", "limit"],
       answer_business_question: ["question", "from", "to", "limit"],
       compare_designs: ["question"],
+      get_company_settings: [],
+      update_company_settings: ["currency", "fiscal_year_start_month", "sales_threshold"],
+      list_my_companies: [],
       list_company_members: ["limit", "offset"],
+      invite_member: ["email", "role"],
+      remove_member: ["email"],
     });
+    const overwrites = ["update_company_settings", "remove_member"];
+    const writes = [...overwrites, "create_order", "invite_member"];
     for (const tool of result?.tools ?? []) {
-      expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: tool.name !== "create_order", destructiveHint: false });
+      expect(tool.annotations, tool.name).toMatchObject({ readOnlyHint: !writes.includes(tool.name), destructiveHint: overwrites.includes(tool.name) });
     }
   });
 });

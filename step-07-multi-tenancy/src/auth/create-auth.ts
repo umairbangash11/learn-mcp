@@ -4,6 +4,7 @@ import { type AuthContext, type BetterAuthOptions, betterAuth } from "better-aut
 import { APIError } from "better-auth/api";
 import { jwt, organization } from "better-auth/plugins";
 import { fetchClientMetadata, isApprovedMetadataUrl } from "./client-metadata";
+import { INVITATION_HOURS } from "./members";
 import { contextOf, createPersonalOffice, isMember, listMemberships } from "./offices";
 
 /** The token claim that carries the office the user chose when they connected. */
@@ -59,7 +60,8 @@ export function createAuth({ database, baseURL, secret, registerCompany }: AuthC
     // Signs cookies and encrypts the private signing key stored in D1.
     secret,
 
-    // Sign-in method. There is no email service yet, so addresses aren't verified.
+    // Sign-in method. There is no email service yet, so a new address is never verified
+    // by itself. We confirm one by hand with `npm run auth:verify`.
     emailAndPassword: { enabled: true, minPasswordLength: 12 },
 
     // jwt() can also hand out session tokens signed with the same key as access
@@ -100,10 +102,10 @@ export function createAuth({ database, baseURL, secret, registerCompany }: AuthC
         // Whoever creates an office is its partner (the default is "owner",
         // a third role we don't use).
         creatorRole: "admin",
-        // The partner passes the link on by hand, and the link's random ID is
-        // the proof. The account's email must still match the invitation.
-        requireEmailVerificationOnInvitation: false,
-        invitationExpiresIn: 60 * 60 * 48, // 48 hours, in seconds
+        // Anyone can type any address when signing up, so a matching one proves nothing.
+        // Only an account whose address was verified can see or accept an invitation.
+        requireEmailVerificationOnInvitation: true,
+        invitationExpiresIn: 60 * 60 * INVITATION_HOURS, // in seconds
         // Inviting someone again makes the earlier link stop working.
         cancelPendingInvitationsOnReInvite: true,
       }),

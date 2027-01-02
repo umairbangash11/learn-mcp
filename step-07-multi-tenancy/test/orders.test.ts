@@ -97,18 +97,18 @@ describe("list_orders", () => {
     expect(changed.isError).toBe(true);
     expect(changed.content[0]?.text).toContain("Repeat the same filters");
     const pack = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-    for (const cursor of ["", "2", "not a cursor", pack({}), pack(["2026-02-30", "T-1", "[]"]), pack(["' OR 1=1 --", "x", "y"])]) {
+    for (const cursor of ["", "2", "not a cursor", pack({}), pack(["2026-02-30", "T-1", "[]", "x"]), pack(["' OR 1=1 --", "x", "y", "z"])]) {
       const result = await list({ cursor });
       expect(result.isError, cursor).toBe(true);
       expect(result.content[0]?.text, cursor).toContain("leave cursor out");
     }
   });
 
-  it("shows only the caller's own orders when the cursor came from another office", async () => {
+  it("refuses a cursor that came from another office", async () => {
     const { nextCursor } = await page({ limit: 1 }, busy);
-    const result = await page({ limit: 50, cursor: nextCursor });
-    // Busy's first page ended in March 2026, and these are Tiny's own orders before that.
-    expect(numbers(result)).toEqual(["T-2", "T-1"]);
+    const result = await list({ limit: 50, cursor: nextCursor });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain("leave cursor out");
   });
 
   it("keeps a full page small enough for a model", async () => {

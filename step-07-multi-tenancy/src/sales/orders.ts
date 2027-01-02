@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Query } from "../db/client";
 
@@ -65,20 +66,25 @@ export async function readOrders(
   return { orders, next: rows.length > limit && last ? { date: last.order_date, number: last.order_number } : null };
 }
 
-const cursorSchema = z.tuple([z.iso.date(), z.string().max(200), z.string()]);
+const cursorSchema = z.tuple([z.iso.date(), z.string().max(200), z.string(), z.string()]);
+
+/** Whom a cursor is for. A hash, so that the cursor shows nobody's IDs. */
+type Owner = { orgId: string; userId: string };
+const ownerMark = ({ orgId, userId }: Owner) => createHash("sha256").update(JSON.stringify([orgId, userId])).digest("base64url");
 
 const fingerprint = ({ from, to, customer, product }: OrderFilters) => JSON.stringify([from, to, customer, product]);
 
 /**
- * A cursor is the position and the filters it belongs to, packed into one word.
- * It isn't a secret and gives no rights: the company always comes from the token,
- * so a changed or borrowed cursor only moves around in the caller's own orders.
+ * A cursor is the position, the filters and the person it belongs to, packed into one
+ * word. It isn't a secret and gives no rights: the company always comes from the token,
+ * so even a forged cursor only moves around in the caller's own orders. A borrowed one
+ * is refused anyway, because its position means nothing in another company.
  */
-export function packCursor({ date, number }: Position, filters: OrderFilters): string {
-  return Buffer.from(JSON.stringify([date, number, fingerprint(filters)])).toString("base64url");
+export function packCursor({ date, number }: Position, filters: OrderFilters, owner: Owner): string {
+  return Buffer.from(JSON.stringify([date, number, fingerprint(filters), ownerMark(owner)])).toString("base64url");
 }
 
-export function unpackCursor(cursor: string, filters: OrderFilters): Position | "unreadable" | "other filters" {
+export function unpackCursor(cursor: string, filters: OrderFilters, owner: Owner): Position | "unreadable" | "other filters" {
   let value: unknown;
   try {
     value = JSON.parse(Buffer.from(cursor, "base64url").toString());
@@ -87,6 +93,8 @@ export function unpackCursor(cursor: string, filters: OrderFilters): Position | 
   }
   const { data } = cursorSchema.safeParse(value);
   if (!data) return "unreadable";
-  const [date, number, madeFor] = data;
+  const [date, number, madeFor, madeBy] = data;
+  // Not "someone else's": the caller needn't know that it ever was a real one.
+  if (madeBy !== ownerMark(owner)) return "unreadable";
   return madeFor === fingerprint(filters) ? { date, number } : "other filters";
 }

@@ -3,17 +3,20 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { getAuth } from "./auth";
 import { protectMcp } from "./auth/protect-mcp";
+import { createInvitation, INVITATION_HOURS, listCompanies, removeFromOffice } from "./auth/members";
 import { contextOf, listStaff } from "./auth/offices";
 import { refuseHttp } from "./https";
 import { findPage, servePage } from "./pages";
 import { type TenantContext, tenantFrom } from "./tenant/context";
 import { registerAnswerBusinessQuestion } from "./tools/answer-business-question";
+import { registerGetCompanySettings, registerUpdateCompanySettings } from "./tools/company-settings";
 import { registerCompareDesigns } from "./tools/compare-designs";
 import { registerCreateOrder } from "./tools/create-order";
 import { registerDescribeSchema } from "./tools/describe-schema";
 import { registerGetSalesSummary } from "./tools/get-sales-summary";
 import { registerListCompanyMembers } from "./tools/list-company-members";
 import { registerListOrders } from "./tools/list-orders";
+import { registerInviteMember, registerListMyCompanies, registerRemoveMember } from "./tools/members";
 
 /**
  * The factory: called once for EVERY request. It builds a brand-new McpServer
@@ -27,16 +30,28 @@ import { registerListOrders } from "./tools/list-orders";
 function createServer(ctx: TenantContext): McpServer {
   const server = new McpServer({ name: "learn-mcp-step-07", version: "1.0.0" });
 
-  // Every tool works in the caller's own company only, and only create_order writes.
+  // Every tool works in the caller's own company only. Only list_my_companies names others: the user's own.
   registerDescribeSchema(server, ctx);
   registerCreateOrder(server, ctx);
   registerListOrders(server, ctx);
   registerGetSalesSummary(server, ctx);
   registerAnswerBusinessQuestion(server, ctx);
   registerCompareDesigns(server, ctx);
-  registerListCompanyMembers(server, ctx, async (limit, offset) =>
-    listStaff(await contextOf(getAuth()), ctx.orgId, limit, offset),
+  registerGetCompanySettings(server, ctx);
+  registerUpdateCompanySettings(server, ctx);
+
+  // These four use the accounts in D1, always for the caller's own user and company.
+  const { orgId, userId } = ctx;
+  const accounts = () => contextOf(getAuth());
+  registerListMyCompanies(server, ctx, async () => listCompanies(await accounts(), userId, orgId));
+  registerListCompanyMembers(server, ctx, async (limit, offset) => listStaff(await accounts(), orgId, limit, offset));
+  registerInviteMember(
+    server,
+    ctx,
+    async (email, role) => createInvitation(await accounts(), { orgId, inviterId: userId, email, role }),
+    { origin: new URL(env.BETTER_AUTH_URL).origin, hours: INVITATION_HOURS },
   );
+  registerRemoveMember(server, ctx, async (email) => removeFromOffice(await accounts(), { orgId, callerId: userId, email }));
 
   return server;
 }

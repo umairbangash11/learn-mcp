@@ -121,6 +121,9 @@ describe("offices", () => {
     // account they're in and can switch. The partner testing a link sees this too.
     const stranger = new Browser();
     await stranger.signUp("Stranger", "stranger@example.com");
+    // company.test.ts covers addresses that aren't verified.
+    const verify = (email: string) => env.DB.prepare('update "user" set emailVerified = 1 where email = ?').bind(email).run();
+    await verify("stranger@example.com");
     const wrongAccount = await stranger.request(link);
     expect(wrongAccount.status).toBe(404);
     const shown = await wrongAccount.text();
@@ -137,6 +140,7 @@ describe("offices", () => {
     const toSignIn = locationOf(await bookkeeper.request(link));
     expect(toSignIn.pathname).toBe("/sign-in");
     expect(locationOf(await bookkeeper.signUp("Ola Bokholder", "ola@example.com", toSignIn.search)).pathname).toBe(link);
+    await verify("ola@example.com");
     expect(locationOf(await bookkeeper.submit(link, {})).pathname).toBe("/office");
     expect((await officesOf("ola@example.com")).map((o) => [o.name, o.role])).toEqual([
       ["Ola Bokholder (personal office)", "admin"],

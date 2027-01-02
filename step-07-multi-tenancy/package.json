@@ -15,6 +15,7 @@
     "db:migrate": "node db/run-migrations.ts",
     "db:migrate:all": "node db/run-migrations.ts all",
     "db:tier": "node db/run-tier.ts",
+    "auth:verify": "node scripts/verify-email.ts",
     "auth:generate": "auth generate --config src/auth/cli.ts --yes --output migrations/0001_better_auth.sql"
   },
   "dependencies": {

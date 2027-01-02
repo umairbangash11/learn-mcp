@@ -34,7 +34,7 @@ async function invite(auth: Auth, request: Request, url: URL, form: FormData): P
   const organizationId = field(form, "organizationId");
   const result = await callAuth(auth, request, "/organization/invite-member", { organizationId, email, role });
   if (!result.ok || !result.data.id) return errorText(messageOf(result));
-  return html`<p role="status">Send this link to ${email} yourself. It works for 48 hours, and only for an account with that email address:</p>
+  return html`<p role="status">Send this link to ${email} yourself. It works for 48 hours, and only for an account with that email address, once Stockroom has confirmed that the address is theirs:</p>
 <p><code>${url.origin}/invite/${result.data.id}</code></p>`;
 }
 
@@ -101,6 +101,17 @@ export async function invitation(auth: Auth, request: Request, url: URL): Promis
     const result = await callAuth(auth, request, "/organization/accept-invitation", { invitationId: id });
     if (result.ok) return redirect("/office", result.cookies);
     return page("Invitation", errorText(messageOf(result)) || html``, 400);
+  }
+
+  // Says nothing about the invitation: until the address is proven, this could be anyone.
+  if (!session.user.emailVerified) {
+    return page(
+      "Your email address isn't confirmed yet",
+      html`<p>You are signed in as <strong>${session.user.email}</strong>. Before you can open an invitation, we must know that this address is really yours.</p>
+<p>This server can't send email yet. Ask the person who invited you to have Stockroom confirm your address, then open this link again.</p>
+<form method="post"><button name="action" value="switch-account">Use another account</button></form>`,
+      403,
+    );
   }
 
   // Better Auth shows an invitation only to the account it was made for.

@@ -83,6 +83,9 @@ export default async function setup() {
     }
     const client = new Client({ connectionString: url.href });
     await client.connect();
+    // Test files run side by side, and several have a dedicated company, but there is one
+    // dedicated test database. test/node/tenants.test.ts checks this rule on its own database.
+    await client.query("DROP INDEX one_company_per_dedicated_database");
     // What `npm run db:role` and Neon's password reset do on a real branch.
     await client.query(`ALTER ROLE stockroom_connector LOGIN PASSWORD ${escapeLiteral(process.env.TEST_CONNECTOR_PASSWORD ?? "")}`);
     await client.end();

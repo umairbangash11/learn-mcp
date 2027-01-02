@@ -14,7 +14,7 @@ import { createDatabase, createMigratedDatabase, type OwnDatabase } from "./data
 /** Parents before children. The test below fails if a table with an org_id is missing here. */
 const TABLES = [
   "public.customers", "public.categories", "public.products", "public.orders", "public.order_items", "staging.flat_sales",
-  "staging.sales_1nf", "staging.orders_2nf", "staging.products_2nf", "staging.order_items_2nf", "public.tenants",
+  "staging.sales_1nf", "staging.orders_2nf", "staging.products_2nf", "staging.order_items_2nf", "public.tenants", "public.company_settings",
 ];
 const [A, B] = ["office-a", "office-b"];
 

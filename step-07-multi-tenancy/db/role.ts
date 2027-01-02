@@ -8,6 +8,7 @@ export const CONNECTOR = "stockroom_connector";
 /** Everything the connector may do, table by table. Anything more or less is a problem. */
 export const CONNECTOR_GRANTS: Record<string, string[]> = {
   "public.categories": ["SELECT"],
+  "public.company_settings": ["INSERT", "SELECT", "UPDATE"],
   "public.customers": ["SELECT"],
   "public.order_items": ["INSERT", "SELECT"],
   "public.orders": ["INSERT", "SELECT"],

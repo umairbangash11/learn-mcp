@@ -118,7 +118,7 @@ describe("when a database is down", () => {
         const result = await callToolOk("list_orders", {}, token);
         expect(result.isError).toBe(true);
         expect(result.content[0]?.text).toContain("Try again in a moment");
-        expect((await rpc<{ tools: unknown[] }>("tools/list", {}, token)).result?.tools).toHaveLength(7);
+        expect((await rpc<{ tools: unknown[] }>("tools/list", {}, token)).result?.tools).toHaveLength(12);
         expect((await callToolOk("list_company_members", {}, token)).isError).toBeFalsy();
       }
     });
