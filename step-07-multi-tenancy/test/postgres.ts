@@ -70,12 +70,19 @@ export default async function setup() {
 
     const admin = new Client({ connectionString: new URL("/postgres", url).href });
     await admin.connect();
-    await admin.query(`CREATE DATABASE ${url.pathname.slice(1)}`);
+    // The second one stands for the large retailer's own database.
+    const databases = [url, new URL(process.env.TEST_ENTERPRISE_URL ?? "")];
+    for (const { pathname } of databases) await admin.query(`CREATE DATABASE ${pathname.slice(1)}`);
     await admin.end();
 
+    for (const { href } of databases) {
+      const client = new Client({ connectionString: href });
+      await client.connect();
+      await migrate(client, join(import.meta.dirname, "../db/migrations"));
+      await client.end();
+    }
     const client = new Client({ connectionString: url.href });
     await client.connect();
-    await migrate(client, join(import.meta.dirname, "../db/migrations"));
     // What `npm run db:role` and Neon's password reset do on a real branch.
     await client.query(`ALTER ROLE stockroom_connector LOGIN PASSWORD ${escapeLiteral(process.env.TEST_CONNECTOR_PASSWORD ?? "")}`);
     await client.end();

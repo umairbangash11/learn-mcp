@@ -12,6 +12,8 @@ const NODE_MODULES = builtinModules.flatMap((name) => [name, `node:${name}`]);
 
 /** Cloudflare's tools read a local address for the HYPERDRIVE binding from here. `cf dev` finds it in .env. */
 const LOCAL_ADDRESS = "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE";
+/** The same for the large retailer's own database. */
+const LOCAL_ENTERPRISE_ADDRESS = `${LOCAL_ADDRESS}_ENTERPRISE`;
 
 /** Asks the operating system for a port nothing is using. */
 async function freePort(): Promise<number> {
@@ -30,6 +32,8 @@ export default defineConfig(async ({ mode }) => {
     const address = parseEnv(await readFile(".env", "utf8").catch(() => ""))[LOCAL_ADDRESS];
     if (!address) throw new Error(`Add ${LOCAL_ADDRESS} to .env first. See .env.example.`);
     process.env[LOCAL_ADDRESS] = address;
+    // There is no dedicated database to check, so this one leads nowhere.
+    process.env[LOCAL_ENTERPRISE_ADDRESS] = "postgresql://nobody:nothing@127.0.0.1:1/none";
   }
 
   // The Postgres that test/postgres.ts starts for this run, with a password made up
@@ -37,15 +41,19 @@ export default defineConfig(async ({ mode }) => {
   // Postgres and the Worker would each get a different one.
   process.env.TEST_DATABASE_URL ??= `postgresql://postgres:${randomBytes(24).toString("hex")}@127.0.0.1:${await freePort()}/learn_mcp_test`;
   const ownerUrl = process.env.TEST_DATABASE_URL;
+  process.env.TEST_ENTERPRISE_URL ??= `${ownerUrl}_enterprise`;
+  const enterpriseOwnerUrl = process.env.TEST_ENTERPRISE_URL;
 
   // The server signs in to the same Postgres as the connector role, as it does when
   // deployed, so a tool that needs a right the role lacks fails here too.
   if (!checkingDevBranch) {
     process.env.TEST_CONNECTOR_PASSWORD ??= randomBytes(24).toString("hex");
-    const connector = new URL(ownerUrl);
-    connector.username = "stockroom_connector";
-    connector.password = process.env.TEST_CONNECTOR_PASSWORD;
-    process.env[LOCAL_ADDRESS] = connector.href;
+    for (const [name, url] of [[LOCAL_ADDRESS, ownerUrl], [LOCAL_ENTERPRISE_ADDRESS, enterpriseOwnerUrl]] as const) {
+      const connector = new URL(url);
+      connector.username = "stockroom_connector";
+      connector.password = process.env.TEST_CONNECTOR_PASSWORD;
+      process.env[name] = connector.href;
+    }
   }
 
   return {
@@ -65,6 +73,7 @@ export default defineConfig(async ({ mode }) => {
                   BETTER_AUTH_URL: "http://localhost",
                   // For writing test data. The server's own code never sees this one.
                   TEST_OWNER_URL: ownerUrl,
+                  TEST_ENTERPRISE_OWNER_URL: enterpriseOwnerUrl,
                   // The same SQL files that are applied to D1.
                   TEST_MIGRATIONS: await readD1Migrations("./migrations"),
                 },
@@ -96,6 +105,8 @@ export default defineConfig(async ({ mode }) => {
             // The first run starts workerd and bundles the Worker, which can take a
             // few seconds on a cold machine. Vitest's 5-second default is too tight.
             testTimeout: 30_000,
+            // Setup signs several people up and loads two databases, so it needs as long as a test.
+            hookTimeout: 30_000,
           },
         },
         {

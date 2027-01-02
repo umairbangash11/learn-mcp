@@ -12,6 +12,8 @@ export const CONNECTOR_GRANTS: Record<string, string[]> = {
   "public.order_items": ["INSERT", "SELECT"],
   "public.orders": ["INSERT", "SELECT"],
   "public.products": ["SELECT"],
+  // One column only: a new office gets the shared tier, and the server can't choose another.
+  "public.tenants": ["INSERT(org_id)", "SELECT"],
   "staging.flat_sales": ["SELECT"],
 };
 
@@ -51,12 +53,22 @@ export async function inspectRole(client: Client, role = CONNECTOR, grants = CON
 
   // has_table_privilege also counts rights given to everyone (PUBLIC) and an owner's own rights.
   const tables = await client.query<{ name: string; privileges: string[] }>(
-    `SELECT n.nspname || '.' || t.relname AS name, array_agg(p.name ORDER BY p.name) AS privileges
-     FROM pg_class AS t JOIN pg_namespace AS n ON n.oid = t.relnamespace
-     CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) AS p(name)
-     WHERE t.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
-       AND has_table_privilege($1, t.oid, p.name)
-     GROUP BY 1`,
+    `WITH tables AS (
+       SELECT t.oid, n.nspname || '.' || t.relname AS name
+       FROM pg_class AS t JOIN pg_namespace AS n ON n.oid = t.relnamespace
+       WHERE t.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+     ), rights AS (
+       SELECT t.name, p.name AS privilege FROM tables AS t
+       CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) AS p(name)
+       WHERE has_table_privilege($1, t.oid, p.name)
+       UNION ALL
+       -- A right on single columns doesn't count as a right on the table.
+       SELECT t.name, p.name || '(' || a.attname || ')' FROM tables AS t
+       JOIN pg_attribute AS a ON a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped
+       CROSS JOIN unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) AS p(name)
+       WHERE has_column_privilege($1, t.oid, a.attnum, p.name) AND NOT has_table_privilege($1, t.oid, p.name)
+     )
+     SELECT name, array_agg(privilege ORDER BY privilege) AS privileges FROM rights GROUP BY name`,
     [role],
   );
   const actual = new Map(tables.rows.map(({ name, privileges }) => [name, privileges.join(", ")]));
@@ -98,18 +110,22 @@ export function withEnvLine(text: string, name: string, value: string): string {
 }
 
 /** What `cf hyperdrive create` needs. Caching is off because the cache can't see which company a query ran for. */
-export function hyperdriveRequest(ownerAddress: string, password: string): string {
+export function hyperdriveRequest(ownerAddress: string, password: string, name = "learn-mcp-step-07"): string {
   const { hostname, port, pathname } = new URL(ownerAddress);
   const origin = { scheme: "postgres", host: hostname, port: Number(port || 5432), database: pathname.slice(1), user: CONNECTOR, password };
-  return `${JSON.stringify({ name: "learn-mcp-step-07", origin, caching: { disabled: true } }, null, 2)}\n`;
+  return `${JSON.stringify({ name, origin, caching: { disabled: true } }, null, 2)}\n`;
 }
 
 /** The ID in cloudflare.config.ts until this step has its own Hyperdrive config. */
 const NO_HYPERDRIVE = "0".repeat(32);
 
-/** Whether the live server already has a Hyperdrive config, which then holds the role's password. */
-export function hasHyperdrive(configText: string): boolean {
-  return !configText.includes(`id: "${NO_HYPERDRIVE}"`);
+/**
+ * Whether this binding already has a Hyperdrive config, which then holds the role's
+ * password. If the binding can't be found, the answer is yes: that changes nothing.
+ */
+export function hasHyperdrive(configText: string, binding: string): boolean {
+  const id = new RegExp(`\\b${binding}: bindings\\.hyperdrive\\(\\{\\s*id: "([0-9a-f]+)"`).exec(configText)?.[1];
+  return id !== NO_HYPERDRIVE;
 }
 
 /** Lets the role sign in, but only once it has exactly the rights it should have. */

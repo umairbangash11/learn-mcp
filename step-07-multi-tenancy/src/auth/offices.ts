@@ -39,7 +39,11 @@ export async function isMember(ctx: AuthContext, userId: string, organizationId:
  * The slug is derived from the user ID and must be unique, so if an earlier try
  * stopped halfway, this one finishes it instead of making a second office.
  */
-export async function createPersonalOffice(ctx: AuthContext, userId: string): Promise<string> {
+export async function createPersonalOffice(
+  ctx: AuthContext,
+  userId: string,
+  registerCompany: (orgId: string) => Promise<void>,
+): Promise<string> {
   const { adapter, internalAdapter } = ctx;
   const user = await internalAdapter.findUserById(userId);
   const slug = `personal-${userId.toLowerCase()}`;
@@ -51,6 +55,8 @@ export async function createPersonalOffice(ctx: AuthContext, userId: string): Pr
       model: "organization",
       data: { name: `${user?.name ?? "My"} (personal office)`, slug, createdAt },
     }));
+  // Before the membership: without one, the next sign-in comes back here and finishes the job.
+  await registerCompany(office.id);
   await adapter.create({
     model: "member",
     data: { organizationId: office.id, userId, role: "admin" satisfies Role, createdAt },

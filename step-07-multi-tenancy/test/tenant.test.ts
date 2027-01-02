@@ -8,7 +8,7 @@ import { callTool, send } from "./mcp";
 import { claimsOf, connectAs, signedLike } from "./oauth";
 import { asOwner, loadTinyCompany, officeOf } from "./sales";
 
-const ctx: TenantContext = { orgId: "office-1", userId: "user-1", role: "admin", tier: "shared", requestId: "request-1" };
+const ctx: TenantContext = { orgId: "office-1", userId: "user-1", role: "admin", route: { tier: "shared", binding: "HYPERDRIVE" }, requestId: "request-1" };
 
 describe("tenant names", () => {
   it("start with the company, so the same name in two companies is two entries", () => {
@@ -33,7 +33,7 @@ describe("tenant names", () => {
 });
 
 describe("the tenant envelope", () => {
-  it("carries the company, user and request, but no role or tier, which may change before the work runs", () => {
+  it("carries the company, user and request, but no role or database, which may change before the work runs", () => {
     expect(envelopeOf(ctx)).toEqual({ orgId: "office-1", userId: "user-1", requestId: "request-1" });
   });
 });
@@ -76,7 +76,7 @@ describe("crossing the line through any tool", () => {
     const other = officeOf(per);
     const user = claimsOf(per).sub;
     for (const [name, args] of everyTool()) {
-      const smuggled = { ...args, org_id: other, orgId: other, organizationId: other, company: other, user_id: user, userId: user, tier: "enterprise" };
+      const smuggled = { ...args, org_id: other, orgId: other, organizationId: other, company: other, user_id: user, userId: user, tier: "enterprise", binding: "HYPERDRIVE_ENTERPRISE" };
       const reply = JSON.stringify(await callTool(name, smuggled, kari));
       expect(reply, name).not.toContain("SECRET");
       expect(reply, name).not.toContain("other.example.com");

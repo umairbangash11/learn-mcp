@@ -42,7 +42,7 @@ describe("checkBranchId", () => {
   });
 
   it("refuses the branches of steps 5 and 6, which are still being graded", () => {
-    for (const branch of ["dev", "step-07"] as const) {
+    for (const branch of ["dev", "step-07", "enterprise"] as const) {
       for (const earlier of ["br-icy-dream-bgkkoytg", "br-solitary-forest-bg588l0d", "br-sparkling-feather-bgxzjbpq", "br-holy-wind-bgiwfj39"]) {
         expect(() => checkBranchId(branch, earlier)).toThrow("Stopped, nothing was changed.");
       }

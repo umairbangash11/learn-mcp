@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { registerCompany } from "../tenant/router";
 import { type Auth, createAuth } from "./create-auth";
 
 /**
@@ -11,5 +12,6 @@ export function getAuth(): Auth {
     database: env.DB,
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
+    registerCompany,
   });
 }

@@ -38,6 +38,11 @@ export default defineConfig({
 			HYPERDRIVE: bindings.hyperdrive({
 				id: "8380b90727b44657964bdb80aa9343be",
 			}),
+			// The large retailer's own database, in its own Neon project. Only
+			// src/tenant/router.ts chooses between the two.
+			HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
+				id: "a17466af46574dea8a5b85b6862a2352",
+			}),
 		},
 	},
 });

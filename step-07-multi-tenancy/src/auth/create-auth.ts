@@ -21,6 +21,8 @@ export interface AuthConfig {
   /** This Worker's own address, with no path: https://learn-mcp-step-07.<you>.workers.dev */
   baseURL: string;
   secret: string;
+  /** Called for each new office, before anyone can use it. If it fails, the next sign-in tries again. */
+  registerCompany: (orgId: string) => Promise<void>;
 }
 
 /** The address tokens are made for. It must match the URL people connect to. */
@@ -42,7 +44,7 @@ function checkSecret(secret: string | undefined): void {
  * Builds the sign-in server. No import here needs the Workers runtime, so the
  * `auth` CLI can load the same options in Node to generate the D1 schema.
  */
-export function createAuth({ database, baseURL, secret }: AuthConfig) {
+export function createAuth({ database, baseURL, secret, registerCompany }: AuthConfig) {
   checkSecret(secret);
 
   // The callbacks below run later, during a request, when `auth` exists.
@@ -81,7 +83,7 @@ export function createAuth({ database, baseURL, secret }: AuthConfig) {
             const ctx = await context();
             const offices = await listMemberships(ctx, session.userId);
             let only: string | undefined;
-            if (offices.length === 0) only = await createPersonalOffice(ctx, session.userId);
+            if (offices.length === 0) only = await createPersonalOffice(ctx, session.userId, registerCompany);
             else if (offices.length === 1) only = offices[0]?.organizationId;
             return { data: { ...session, activeOrganizationId: only ?? null } };
           },

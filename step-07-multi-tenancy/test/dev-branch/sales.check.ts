@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { forTenant } from "../../src/db/client";
+import { onShared } from "../shared";
 import { recordOrder } from "../../src/sales/new-order";
 import { readOrders } from "../../src/sales/orders";
 import { SUMMARIES, SUMMARY_GROUPS, TOTAL } from "../../src/sales/summaries";
@@ -7,11 +7,10 @@ import { SUMMARIES, SUMMARY_GROUPS, TOTAL } from "../../src/sales/summaries";
 // Part of `npm run db:check`: the tools' own queries, on real Neon data, as the
 // connector role. The demo company's totals were worked out in step 5.
 const DEMO = "demo-mn-regnskap";
-const demo = { orgId: DEMO };
 
 it("pages through all 87 demo orders, each once", async () => {
   const filters = { from: null, to: null, customer: null, product: null };
-  const { seen, total } = await forTenant(demo, async (query) => {
+  const { seen, total } = await onShared(DEMO, async (query) => {
     const seen: string[] = [];
     let total = 0;
     let after = null;
@@ -30,13 +29,13 @@ it("pages through all 87 demo orders, each once", async () => {
 
 it("finds a client with Norwegian letters, whatever the capitals", async () => {
   const filters = { from: null, to: null, customer: "ELGTRÅKK", product: null };
-  const { orders } = await forTenant(demo, (query) => readOrders(query, DEMO, filters, null, 50));
+  const { orders } = await onShared(DEMO, (query) => readOrders(query, DEMO, filters, null, 50));
   expect(orders.length).toBeGreaterThan(0);
   expect(orders.every((o) => o.customer === "Elgtråkk Sport AS")).toBe(true);
 });
 
 it("adds up to the same total however it is grouped", async () => {
-  await forTenant(demo, async (query) => {
+  await onShared(DEMO, async (query) => {
     expect(await query(TOTAL, [DEMO, null, null])).toEqual([{ orders: 87, revenue: 1_305_395 }]);
     for (const group of SUMMARY_GROUPS) {
       const rows = await query<{ revenue: number }>(SUMMARIES[group].sql, [DEMO, null, null, 50]);
@@ -50,7 +49,7 @@ it("can record an order as the connector role, and undoes it again", async () =>
   const undo = new Error("undone on purpose");
   let outcome;
   await expect(
-    forTenant(demo, async (query) => {
+    onShared(DEMO, async (query) => {
       const [customer] = await query<{ email: string }>("SELECT email FROM customers WHERE org_id = $1 LIMIT 1", [DEMO]);
       const products = await query<{ name: string }>("SELECT name FROM products WHERE org_id = $1 LIMIT 2", [DEMO]);
       outcome = await recordOrder(query, DEMO, {
@@ -60,11 +59,11 @@ it("can record an order as the connector role, and undoes it again", async () =>
     }, { write: true }),
   ).rejects.toBe(undo);
   expect(outcome).toMatchObject({ order: { order_number: expect.stringMatching(/^MN-\d+$/) }, alreadyRecorded: false });
-  expect(await forTenant(demo, (query) => query("SELECT 1 FROM orders WHERE request_id = $1", [requestId]))).toEqual([]);
+  expect(await onShared(DEMO, (query) => query("SELECT 1 FROM orders WHERE request_id = $1", [requestId]))).toEqual([]);
 });
 
 it("sees no other company's rows, even when a query has no org_id filter", async () => {
   const everything = "SELECT DISTINCT org_id FROM orders";
-  expect(await forTenant(demo, (query) => query(everything))).toEqual([{ org_id: DEMO }]);
-  expect(await forTenant({ orgId: "nobody" }, (query) => query(everything))).toEqual([]);
+  expect(await onShared(DEMO, (query) => query(everything))).toEqual([{ org_id: DEMO }]);
+  expect(await onShared("nobody", (query) => query(everything))).toEqual([]);
 });

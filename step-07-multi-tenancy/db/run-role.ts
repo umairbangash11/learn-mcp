@@ -8,6 +8,7 @@ import { allowLogin, CONNECTOR, connectorAddress, hasHyperdrive, hyperdriveReque
 //   npm run db:role -- dev password   gives the role a new password, saved for the server but never shown
 //   npm run db:role -- dev enable     lets the role sign in, if its rights are right
 //   npm run db:role -- dev check      only looks
+// The other branches are step-07 and enterprise.
 const [branch, action] = process.argv.slice(2);
 const ROOT = join(import.meta.dirname, "..");
 
@@ -22,7 +23,8 @@ try {
       // The role's login says nothing here: a new Neon branch copies the role from the last step,
       // its login and its old password included, and that password must be replaced.
       const config = await readFile(join(ROOT, "cloudflare.config.ts"), "utf8");
-      if (branch === "step-07" && hasHyperdrive(config)) throw new Error(`${CONNECTOR} is in use on ${branch}, so its password wasn't changed.`);
+      const live = { "step-07": "HYPERDRIVE", enterprise: "HYPERDRIVE_ENTERPRISE" };
+      if (branch !== "dev" && hasHyperdrive(config, live[branch])) throw new Error(`${CONNECTOR} is in use on ${branch}, so its password wasn't changed.`);
       const owner = await connectionStringFor(branch);
       const password = await setNewPassword(client);
       if (branch === "dev") {
@@ -32,7 +34,7 @@ try {
         await writeFile(file, withEnvLine(text, name, connectorAddress(owner, password)));
         console.log("New password set, and saved in .env.");
       } else {
-        await writeFile(join(ROOT, "hyperdrive.json"), hyperdriveRequest(owner, password));
+        await writeFile(join(ROOT, "hyperdrive.json"), hyperdriveRequest(owner, password, branch === "enterprise" ? "learn-mcp-step-07-enterprise" : undefined));
         console.log("New password set, and saved in hyperdrive.json. Delete that file once Hyperdrive is created.");
       }
     }

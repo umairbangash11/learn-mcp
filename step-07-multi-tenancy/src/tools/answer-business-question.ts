@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { TenantContext } from "../tenant/context";
-import { forTenant } from "../db/client";
+import { forTenant } from "../tenant/router";
 import { dataPeriodOutput, datesSwapped, nothingFound, periodInput, readDataPeriod } from "../sales/period";
 import { QUESTION_NAMES, QUESTIONS, type Row } from "../sales/questions";
 import { databaseUnavailable, isToolError, withStorage } from "./errors";

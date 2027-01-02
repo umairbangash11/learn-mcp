@@ -66,11 +66,11 @@ describe("redirect addresses", () => {
 describe("the secret", () => {
   it.each([undefined, "", "too short", "replace-with-32-or-more-random-characters"])("can't be %s", (secret) => {
     // Undefined is what the Worker reads if the secret was never set.
-    expect(() => createAuth({ database: env.DB, baseURL: ORIGIN, secret: secret as string })).toThrow("BETTER_AUTH_SECRET");
+    expect(() => createAuth({ database: env.DB, baseURL: ORIGIN, secret: secret as string, registerCompany: async () => {} })).toThrow("BETTER_AUTH_SECRET");
   });
 
   it("gives production cookies that scripts can't read and http never carries", async () => {
-    const auth = createAuth({ database: env.DB, baseURL: "https://notes.example", secret: env.BETTER_AUTH_SECRET });
+    const auth = createAuth({ database: env.DB, baseURL: "https://notes.example", secret: env.BETTER_AUTH_SECRET, registerCompany: async () => {} });
     const { name, attributes } = (await auth.$context).authCookies.sessionToken;
     expect(name).toMatch(/^__Secure-/);
     expect(attributes).toMatchObject({ httpOnly: true, secure: true, sameSite: "lax" });

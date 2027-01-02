@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ORG_CLAIM } from "../src/auth/create-auth";
-import { forTenant } from "../src/db/client";
+import { onShared } from "./shared";
 import { QUESTION_NAMES } from "../src/sales/questions";
 import { COMPARABLE_QUESTIONS } from "../src/sales/spreadsheet";
 import { SUMMARY_GROUPS } from "../src/sales/summaries";
@@ -46,7 +46,7 @@ export function everyToolKeepsOfficesApart(signedInAs: string, connectionString?
 
     // Record every answer while Kari's office is the only one of the two with sales.
     await loadTinyCompany(office);
-    for (const [tool, args] of EVERY_CALL) alone.set(callName(tool, args), await callToolOk(tool, args, kari));
+    await Promise.all(EVERY_CALL.map(async ([tool, args]) => alone.set(callName(tool, args), await callToolOk(tool, args, kari))));
 
     // Then Per's office gets the same sales, except that its names are all marked.
     await loadTinyCompany(officeOf(per));
@@ -80,7 +80,7 @@ export function everyToolKeepsOfficesApart(signedInAs: string, connectionString?
 
   describe(`sales belong to one office, signed in as ${signedInAs}`, () => {
     it("really is signed in that way", async () => {
-      const [role] = await forTenant({ orgId: office }, (query) =>
+      const [role] = await onShared(office, (query) =>
         query<{ skips: boolean }>("SELECT rolbypassrls OR rolsuper AS skips FROM pg_roles WHERE rolname = current_user"),
       );
       expect(role?.skips).toBe(connectionString !== undefined);

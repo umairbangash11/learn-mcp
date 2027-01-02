@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isToolError, databaseUnavailable, withStorage } from "../src/tools/errors";
 
-const CALLER = { userId: "user-1", orgId: "office-1", role: "member", tier: "shared", requestId: "request-1" } as const;
+const CALLER = { userId: "user-1", orgId: "office-1", role: "member", route: { tier: "shared", binding: "HYPERDRIVE" }, requestId: "request-1" } as const;
 
 describe("withStorage", () => {
   it("passes the result through when storage works", async () => {

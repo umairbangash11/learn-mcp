@@ -10,4 +10,5 @@ export const auth = createAuth({
   database: new DatabaseSync(":memory:"),
   baseURL: "http://localhost:5173",
   secret: "only-for-generating-the-schema-never-deployed",
+  registerCompany: async () => {},
 });

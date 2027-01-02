@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { Client } from "pg";
 
 /** All a query function gets: it can run SQL with parameters, and nothing else. */
@@ -7,7 +6,7 @@ export type Query = <Row extends object>(sql: string, params?: unknown[]) => Pro
 /** Hyperdrive answers quickly, but Neon pauses an idle database, and waking it takes a moment. */
 const CONNECT_TIMEOUT_MS = 10_000;
 
-/** Whose rows a transaction is about. A tool passes its tenant context, whose company comes from the verified token. */
+/** Whose rows a transaction is about. */
 export interface Tenant {
   readonly orgId: string;
   /** Only for the log. */
@@ -17,14 +16,15 @@ export interface Tenant {
 interface Options {
   /** Lets `run` write. Without it, Postgres refuses every write, even if a query has a bug. */
   write?: boolean;
-  /** Only for tests. */
-  connectionString?: string;
 }
 
 /**
- * The only way to the business data: runs `run` in one transaction that belongs to
- * one company, then closes the connection. What it writes is saved together when it
- * returns. If it throws, or the connection is lost, nothing is saved at all.
+ * Runs `run` in one transaction that belongs to one company, in the given database,
+ * then closes the connection. What it writes is saved together when it returns. If it
+ * throws, or the connection is lost, nothing is saved at all.
+ *
+ * Tools never call this. They call forTenant in src/tenant/router.ts, which picks the
+ * company's own database.
  *
  * - The company is set first, for this transaction only (the `true` in set_config).
  *   Every table's row-level security policy compares org_id with it, so Postgres
@@ -36,10 +36,11 @@ interface Options {
  * - A limited role: the address signs in as stockroom_connector, never the owner.
  * - statement_timeout: a slow query is stopped instead of hanging the tool.
  */
-export async function forTenant<T>(
+export async function inTransaction<T>(
+  connectionString: string,
   { orgId, requestId }: Tenant,
   run: (query: Query) => Promise<T>,
-  { write = false, connectionString = env.HYPERDRIVE.connectionString }: Options = {},
+  { write = false }: Options = {},
 ): Promise<T> {
   if (!orgId) throw new Error("No company, so no database access.");
   const client = new Client({ connectionString, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });

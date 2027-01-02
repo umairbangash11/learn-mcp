@@ -4,8 +4,10 @@ import { parseEnv } from "node:util";
 import { Client } from "pg";
 import { type Branch, BRANCH_IDS } from "./branches.ts";
 
-/** Where each branch's direct address is, as the owner. Git ignores both files. */
-const FILES: Record<Branch, string> = { dev: "db/.env.dev", "step-07": "db/.env.step-07" };
+export type { Branch };
+
+/** Where each branch's direct address is, as the owner. Git ignores these files. */
+const FILES: Record<Branch, string> = { dev: "db/.env.dev", "step-07": "db/.env.step-07", enterprise: "db/.env.enterprise" };
 
 export function isBranch(value: unknown): value is Branch {
   return typeof value === "string" && Object.hasOwn(BRANCH_IDS, value);
@@ -53,11 +55,11 @@ export async function connectDirect(branch: Branch): Promise<Client> {
   if (hostname.includes("-pooler")) {
     throw new Error(`DATABASE_URL in ${FILES[branch]} is the pooled address. Turn off "Connection pooling" in Neon and copy it again.`);
   }
-  if (branch === "step-07") {
-    // Catches pasting the dev branch's address into the file for the graded branch.
-    const dev = await connectionStringFor("dev").catch(() => null);
-    if (dev && new URL(dev).hostname === hostname) {
-      throw new Error("The dev and step-07 files point at the same Neon branch. Each needs its own address.");
+  // Catches pasting one branch's address into another's file.
+  for (const other of Object.keys(FILES) as Branch[]) {
+    const address = other === branch ? null : await connectionStringFor(other).catch(() => null);
+    if (address && new URL(address).hostname === hostname) {
+      throw new Error(`The ${branch} and ${other} files point at the same Neon branch. Each needs its own address.`);
     }
   }
   const client = new Client({ connectionString, connectionTimeoutMillis: 10_000 });

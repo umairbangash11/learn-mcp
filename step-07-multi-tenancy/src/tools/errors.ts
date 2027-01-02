@@ -1,4 +1,5 @@
 import type { TenantContext } from "../tenant/context";
+import { NoDatabaseForCompany } from "../tenant/router";
 
 /**
  * Tool errors the model can act on. A tool never throws: it returns
@@ -34,7 +35,7 @@ export function forbidden(reason: string): ToolErrorResult {
  */
 export async function withStorage<T>(
   tool: string,
-  { orgId, userId, tier, requestId }: TenantContext,
+  { orgId, userId, route, requestId }: TenantContext,
   failure: string,
   run: () => Promise<T>,
 ): Promise<T | ToolErrorResult> {
@@ -42,7 +43,11 @@ export async function withStorage<T>(
     return await run();
   } catch (error) {
     // The log is for you (Workers Logs); the model only needs to know what to do.
-    console.error(`${tool}: storage failed`, { orgId, userId, tier, requestId }, error);
+    console.error(`${tool}: storage failed`, { orgId, userId, tier: route.tier, requestId }, error);
+    // Trying again can't help here, so don't let the model do that.
+    if (error instanceof NoDatabaseForCompany) {
+      return toolError("This company isn't connected to a sales database, so nothing was read or saved. Don't retry: tell the user to contact Stockroom.");
+    }
     return toolError(failure);
   }
 }

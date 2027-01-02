@@ -83,6 +83,9 @@ describe("the connector role", () => {
     ["add a column", "ALTER TABLE orders ADD COLUMN oops int"],
     ["drop a table", "DROP TABLE order_items"],
     ["switch row-level security off", "ALTER TABLE orders DISABLE ROW LEVEL SECURITY"],
+    ["put a new office on another tier", "INSERT INTO tenants (org_id, tier, binding) VALUES ('x', 'enterprise', 'HYPERDRIVE_ENTERPRISE')"],
+    ["change a tier", "UPDATE tenants SET tier = 'enterprise', binding = 'HYPERDRIVE_ENTERPRISE'"],
+    ["remove a company from the tier list", "DELETE FROM tenants"],
     ["create a role", "CREATE ROLE oops"],
     ["give itself BYPASSRLS", `ALTER ROLE ${CONNECTOR} BYPASSRLS`],
     ["become the owner", "SET ROLE postgres"],
@@ -103,12 +106,14 @@ describe("inspectRole", () => {
 
   it("reports every right a role shouldn't have", async () => {
     await owner.query(`CREATE ROLE ${role} BYPASSRLS; GRANT pg_read_all_data TO ${role};
-      GRANT CREATE ON SCHEMA public TO ${role}; GRANT TRUNCATE ON orders TO ${role}`);
+      GRANT CREATE ON SCHEMA public TO ${role}; GRANT TRUNCATE ON orders TO ${role};
+      GRANT UPDATE (tier) ON tenants TO ${role}`);
     const { problems } = await inspectRole(owner, role, {});
     expect(problems).toContain(`${role} has rolbypassrls.`);
     expect(problems).toContain(`${role} is a member of pg_read_all_data.`);
     expect(problems).toContain(`${role} can create things in schema public.`);
     expect(problems).toContainEqual(expect.stringMatching(/^public\.orders: .*TRUNCATE.*should have nothing/));
+    expect(problems).toContainEqual(expect.stringMatching(/^public\.tenants: .*UPDATE\(tier\).*should have nothing/));
     await expect(allowLogin(owner, role, {})).rejects.toThrow("still can't sign in");
     expect((await inspectRole(owner, role, {})).canLogin).toBe(false);
   });
@@ -148,8 +153,12 @@ describe("setting the role up on a branch", () => {
   });
 
   it("knows when Hyperdrive holds the live password, which then mustn't change", () => {
-    expect(hasHyperdrive(`HYPERDRIVE: bindings.hyperdrive({ id: "${"0".repeat(32)}" })`)).toBe(false);
-    expect(hasHyperdrive(`HYPERDRIVE: bindings.hyperdrive({ id: "${"a1".repeat(16)}" })`)).toBe(true);
+    const config = `HYPERDRIVE: bindings.hyperdrive({\n id: "${"a1".repeat(16)}",\n}),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({\n id: "${"0".repeat(32)}",\n}),`;
+    expect(hasHyperdrive(config, "HYPERDRIVE")).toBe(true);
+    expect(hasHyperdrive(config, "HYPERDRIVE_ENTERPRISE")).toBe(false);
+    // Not found is no proof that it's free.
+    expect(hasHyperdrive("", "HYPERDRIVE")).toBe(true);
   });
 
   it("asks Hyperdrive for the connector role, with caching off", () => {

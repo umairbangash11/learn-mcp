@@ -92,10 +92,10 @@ describe("the tenant context inside a tool", () => {
     return (await readReply<ToolResult>(response)).result?.structuredContent;
   }
 
-  it("is the signed-in user, their chosen office, role and tier, whatever the arguments say", async () => {
-    const expected = { userId: claims.sub, orgId: claims[ORG_CLAIM], role: "admin", tier: "shared", requestId: expect.any(String), authInfoHasToken: false };
+  it("is the signed-in user, their chosen office, role and database, whatever the arguments say", async () => {
+    const expected = { userId: claims.sub, orgId: claims[ORG_CLAIM], role: "admin", route: { tier: "shared", binding: "HYPERDRIVE" }, requestId: expect.any(String), authInfoHasToken: false };
     expect(await who()).toEqual(expected);
-    expect(await who({ userId: "someone-else", orgId: "another-office", role: "member", tier: "enterprise" })).toEqual(expected);
+    expect(await who({ userId: "someone-else", orgId: "another-office", role: "member", tier: "enterprise", route: { tier: "enterprise", binding: "HYPERDRIVE_ENTERPRISE" } })).toEqual(expected);
   });
 
   it("has a request ID of its own, which the arguments can't choose", async () => {

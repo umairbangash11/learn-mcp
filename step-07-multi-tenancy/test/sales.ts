@@ -8,8 +8,8 @@ export function officeOf(token: string): string {
 }
 
 /** Writes test data as the database's owner. The server itself signs in as the connector role. */
-export async function asOwner<T>(run: (client: Client) => Promise<T>): Promise<T> {
-  const client = new Client({ connectionString: env.TEST_OWNER_URL });
+export async function asOwner<T>(run: (client: Client) => Promise<T>, url = env.TEST_OWNER_URL): Promise<T> {
+  const client = new Client({ connectionString: url });
   // Closing the socket makes pg report an error on Workers. A query that fails still throws.
   client.on("error", () => {});
   await client.connect();
@@ -25,7 +25,7 @@ export async function asOwner<T>(run: (client: Client) => Promise<T>): Promise<T
  * T-4 1000, together 2120. In the spreadsheet T-1 is one row holding two
  * services, and Alfa's city is wrong on it.
  */
-export async function loadTinyCompany(orgId: string): Promise<void> {
+export async function loadTinyCompany(orgId: string, url?: string): Promise<void> {
   await asOwner(async (client) => {
     await client.query("BEGIN");
     const statements = [
@@ -48,5 +48,5 @@ export async function loadTinyCompany(orgId: string): Promise<void> {
     ];
     for (const sql of statements) await client.query(sql, [orgId]);
     await client.query("COMMIT");
-  });
+  }, url);
 }

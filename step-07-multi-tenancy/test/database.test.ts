@@ -1,10 +1,11 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forTenant, type Query } from "../src/db/client";
+import { onShared } from "./shared";
+import { inTransaction, type Query } from "../src/db/client";
 
 /** These tests are about the connection, not about sales, so any company will do. */
 const readDatabase = <T>(run: (query: Query) => Promise<T>, connectionString?: string) =>
-  forTenant({ orgId: "nobody" }, run, { connectionString });
+  inTransaction(connectionString ?? env.HYPERDRIVE.connectionString, { orgId: "nobody" }, run);
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -16,7 +17,7 @@ async function failure(run: Promise<unknown>): Promise<string> {
   );
 }
 
-describe("forTenant, from inside the Workers runtime", () => {
+describe("inTransaction, from inside the Workers runtime", () => {
   it("connects to a real Postgres 18 and passes parameters", async () => {
     const [row] = await readDatabase((query) =>
       query<{ version: string; name: string }>("SELECT current_setting('server_version') AS version, $1::text AS name", [
@@ -40,8 +41,8 @@ describe("forTenant, from inside the Workers runtime", () => {
 
   it("sets the company for one transaction only, and refuses to run without one", async () => {
     const company = "SELECT current_setting('app.tenant_id', true) AS company";
-    expect(await forTenant({ orgId: "office-1" }, (query) => query(company))).toEqual([{ company: "office-1" }]);
-    await expect(forTenant({ orgId: "" }, (query) => query(company))).rejects.toThrow("No company");
+    expect(await onShared("office-1", (query) => query(company))).toEqual([{ company: "office-1" }]);
+    await expect(onShared("", (query) => query(company))).rejects.toThrow("No company");
   });
 
   it("refuses to write", async () => {
